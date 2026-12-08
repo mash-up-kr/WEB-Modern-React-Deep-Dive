@@ -110,6 +110,7 @@ shallowEqual({ a: { b: 1 } }, { a: { b: 1 } })   // false ← 2 depth부터는 �
 - 화살표 함수와 일반 함수의 가장 큰 차이 = **this 바인딩** (p.40\~42)
   - 일반 함수의 this: **호출하는 방식**에 따라 런타임에 정해짐
   - 화살표 함수의 this: 자기 this가 없어서 **선언된 위치의 상위 스코프** this를 그대로 씀
+  - **메서드 안의 `this`는 그 함수가 어디에 정의돼 있는지가 아니라 어떻게 호출됐는지로 정해짐**
 
 ```javascript
 class Counter extends React.Component {
@@ -136,7 +137,66 @@ class Counter extends React.Component {
 ```
 
 - 왜 undefined? → `onClick={this.normalUp}`은 메서드만 떼어서 넘김 → 리액트가 나중에 그냥 호출함(일반 호출) → 클래스 본문은 자동 strict mode → this는 undefined
+  - normalUp은 호출할 때 불러온 this를 읽음
+
+    ```javascript
+    function Counter() {
+      var _this = this   // ① 인스턴스를 만들 때 이 인스턴스를 _this 변수에 메모해 둠
+
+      this.arrowUp = function () {
+        console.log(_this)   // ② this가 아니라 메모해 둔 _this를 읽음
+      }
+    }
+
+    Counter.prototype.normalUp = function () {
+      console.log(this)      // 호출할 때 넘어온 this를 읽음
+    }
+    ```
+
 - 화살표 함수는 클래스 필드로 선언될 때 상위 스코프인 인스턴스를 this로 고정함 → 바벨로 바꾸면 `_this = this`를 잡아 두는 클로저 형태가 됨 (코드 1.6)
+- 그래서 이게 왜 문젠데..❓
+
+  ```jsx
+  class LoginForm extends React.Component {
+    state = { email: '' }
+
+    handleChange(e) {
+      this.setState({ email: e.target.value }) // 💥 TypeError: this가 undefined
+    }
+
+    render() {
+      return <input value={this.state.email} onChange={this.handleChange} />
+    }
+  }
+  ```
+
+  - 화면도 잘 그려짐. render는 리액트가 `instance.render()`로 점을 붙여 부르니까
+  - **입력창에 글자를 치는 순간** 에러가 남. handleChange는 리액트가 점 없이 불러서
+
+  → 에러가 코드를 쓸 때가 아니라 실행 중에, 그것도 해당 이벤트가 일어날 때만 발생함. 그래서 빼먹기 쉽고 발견도 늦었음
+
+  해결책마다 trade-off
+
+  | 해결 방법 | 코드 | 대가 |
+  | --- | --- | --- |
+  | constructor에서 bind | `this.handleChange = this.handleChange.bind(this)` | 핸들러마다 한 줄씩 반복, 하나 빼먹으면 그 핸들러만 터짐 |
+  | render 안에서 화살표로 감싸기 | `onChange={(e) => this.handleChange(e)}` | 렌더마다 새 함수 → PureComponent, memo의 얕은 비교가 깨짐 (1.1과 연결) |
+  | 화살표 클래스 필드 | `handleChange = (e) => {...}` | prototype이 아니라 인스턴스마다 함수가 생김 (당시엔 정식 문법도 아니라 바벨 필요) |
+
+  그렇다면 함수형에서는?
+
+  ```jsx
+  function LoginForm() {
+    const [email, setEmail] = useState('')
+    const handleChange = (e) => setEmail(e.target.value)
+    return <input value={email} onChange={handleChange} />
+  }
+  ```
+
+  - 인스턴스가 없으니 **this가 아예 없음**
+  - `setEmail`은 그냥 변수이고, 클로저로 붙잡고 있어서 리액트가 어떻게 부르든 상관없어짐
+  - 그래서 bind나 `누가 불렀나`를 신경 쓸 일이 없어짐
+  - 다만 함수형에서도 렌더마다 handleChange가 새로 만들어지는 건 같음. 그래서 memo된 자식에 넘길 때는 useCallback이 필요했음 ⇒ **사라진 건 this 문제이고, 참조가 바뀌는 문제는 여전하다\~**
 - **헷갈림주의)** 본문(p.40)은 일반 함수의 this를 "전역 객체"라고 하는데 코드 주석은 undefined → 클래스 본문은 strict mode라 undefined가 맞음
 - `[책 밖]` 일반 메서드는 `prototype`에 하나만 있고 모든 인스턴스가 공유함 / 화살표 클래스 필드는 **인스턴스마다** 새 함수가 생김 → this 고정 vs 메모리 트레이드오프 (생성자의 `this.fn = this.fn.bind(this)`도 인스턴스마다 생김)
 - cf) JS DD 20장 strict mode, 22장 this
