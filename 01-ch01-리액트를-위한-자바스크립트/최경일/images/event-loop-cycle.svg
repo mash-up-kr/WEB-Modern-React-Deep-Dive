@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="14">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="900" height="330" fill="#ffffff"/>
+  <text x="450" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">이벤트 루프 한 바퀴</text>
+
+  <rect x="30" y="70" width="230" height="120" rx="12" fill="#fdecea" stroke="#e74c3c" stroke-width="2"/>
+  <text x="145" y="102" text-anchor="middle" font-weight="bold" font-size="16" fill="#a93226">① 태스크 1개 실행</text>
+  <text x="145" y="130" text-anchor="middle" font-size="13">Task Queue에서 가장 오래된 것</text>
+  <text x="145" y="152" text-anchor="middle" font-size="13">(처음엔 &lt;script&gt; 전체)</text>
+  <text x="145" y="174" text-anchor="middle" font-size="12" fill="#777">딱 하나만!</text>
+
+  <rect x="335" y="70" width="230" height="120" rx="12" fill="#e9f9ee" stroke="#27ae60" stroke-width="2"/>
+  <text x="450" y="102" text-anchor="middle" font-weight="bold" font-size="16" fill="#1e7a45">② 마이크로태스크 전부</text>
+  <text x="450" y="130" text-anchor="middle" font-size="13">Microtask Queue가 빌 때까지</text>
+  <text x="450" y="152" text-anchor="middle" font-size="13">실행 중 새로 추가된 것도 포함</text>
+  <path d="M520,70 C560,25 600,60 560,82" stroke="#27ae60" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+  <text x="600" y="52" font-size="12" fill="#1e7a45">비어있지 않으면 반복</text>
+
+  <rect x="640" y="70" width="230" height="120" rx="12" fill="#f3e8ff" stroke="#8e44ad" stroke-width="2"/>
+  <text x="755" y="102" text-anchor="middle" font-weight="bold" font-size="16" fill="#5b2c83">③ 렌더링 (필요할 때만)</text>
+  <text x="755" y="130" text-anchor="middle" font-size="13">rAF 콜백 실행</text>
+  <text x="755" y="152" text-anchor="middle" font-size="13">→ Style → Layout → Paint</text>
+  <text x="755" y="174" text-anchor="middle" font-size="12" fill="#777">보통 화면 주사율(60Hz ≈ 16.6ms)마다</text>
+
+  <line x1="260" y1="130" x2="330" y2="130" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="565" y1="130" x2="635" y2="130" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <path d="M755,190 L755,260 L145,260 L145,195" stroke="#333" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+  <text x="450" y="252" text-anchor="middle" font-size="14" font-weight="bold">④ 다시 ①로</text>
+  <text x="450" y="295" text-anchor="middle" font-size="13" fill="#555">마이크로태스크가 끝없이 생기면 ③에 영원히 도달하지 못한다 → 화면이 멈춤</text>
+  <text x="450" y="315" text-anchor="middle" font-size="12" fill="#888">(HTML 표준 이벤트 루프 처리 모델을 단순화한 그림)</text>
+</svg>
