@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 600" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+  <defs>
+    <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#666"/>
+    </marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f80ed"/>
+    </marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#27ae60"/>
+    </marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#e67e22"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="600" fill="#ffffff"/>
+  <text x="550" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#222">같은 UI, 두 가지 모양: 엘리먼트 vs 파이버 트리</text>
+
+  <!-- ===================== 왼쪽: 엘리먼트 ===================== -->
+  <rect x="20" y="56" width="500" height="470" rx="14" fill="#fafafa" stroke="#ddd"/>
+  <text x="270" y="88" text-anchor="middle" font-size="19" font-weight="bold" fill="#555">리액트 엘리먼트 = 설계도</text>
+
+  <!-- App이 반환한 엘리먼트 -->
+  <text x="40" y="124" font-size="14" fill="#888">App()이 반환한 엘리먼트</text>
+  <rect x="150" y="134" width="240" height="56" rx="10" fill="#fff" stroke="#999" stroke-width="1.8"/>
+  <text x="270" y="158" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">{ type: 'div' }</text>
+  <text x="270" y="179" text-anchor="middle" font-size="13" fill="#888">props.children: [ h1, Counter ]</text>
+
+  <line x1="220" y1="192" x2="135" y2="244" stroke="#666" stroke-width="2" marker-end="url(#k)"/>
+  <line x1="320" y1="192" x2="395" y2="244" stroke="#666" stroke-width="2" marker-end="url(#k)"/>
+
+  <rect x="40" y="248" width="190" height="56" rx="10" fill="#fff" stroke="#999" stroke-width="1.8"/>
+  <text x="135" y="272" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">{ type: 'h1' }</text>
+  <text x="135" y="293" text-anchor="middle" font-size="13" fill="#888">children: '제목'</text>
+
+  <rect x="300" y="248" width="200" height="56" rx="10" fill="#fff" stroke="#999" stroke-width="1.8"/>
+  <text x="400" y="272" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">{ type: Counter }</text>
+  <text x="400" y="293" text-anchor="middle" font-size="13" fill="#888">아직 호출 전 = 자식 모름</text>
+
+  <!-- Counter가 반환한 엘리먼트 (별도 객체) -->
+  <text x="300" y="344" font-size="14" fill="#888">Counter()가 반환한 엘리먼트</text>
+  <rect x="300" y="354" width="200" height="56" rx="10" fill="#fff" stroke="#999" stroke-width="1.8" stroke-dasharray="6 4"/>
+  <text x="400" y="378" text-anchor="middle" font-size="16" font-weight="bold" fill="#333">{ type: 'button' }</text>
+  <text x="400" y="399" text-anchor="middle" font-size="13" fill="#888">children: 0</text>
+
+  <g font-size="15" fill="#555">
+    <text x="40" y="450">• 부모 → 자식 방향(props.children)만 있음</text>
+    <text x="40" y="474">• 부모·형제가 누군지, state, 진행 상황 정보 없음</text>
+    <text x="40" y="498">• 렌더링할 때마다 새로 만들어지는 일회용 객체</text>
+  </g>
+
+  <!-- ===================== 오른쪽: 파이버 ===================== -->
+  <rect x="580" y="56" width="500" height="470" rx="14" fill="#f5faff" stroke="#cfe3fb"/>
+  <text x="830" y="88" text-anchor="middle" font-size="19" font-weight="bold" fill="#1c5fbf">파이버 트리 = 작업 카드 묶음</text>
+
+  <!-- 노드 -->
+  <g font-size="17" font-weight="bold" text-anchor="middle">
+    <rect x="770" y="112" width="120" height="44" rx="10" fill="#fff" stroke="#2f80ed" stroke-width="2"/>
+    <text x="830" y="140" fill="#1c5fbf">App</text>
+    <rect x="770" y="206" width="120" height="44" rx="10" fill="#fff" stroke="#2f80ed" stroke-width="2"/>
+    <text x="830" y="234" fill="#1c5fbf">div</text>
+    <rect x="640" y="304" width="120" height="44" rx="10" fill="#fff" stroke="#2f80ed" stroke-width="2"/>
+    <text x="700" y="332" fill="#1c5fbf">h1</text>
+    <rect x="900" y="304" width="120" height="44" rx="10" fill="#fff" stroke="#2f80ed" stroke-width="2"/>
+    <text x="960" y="332" fill="#1c5fbf">Counter</text>
+    <rect x="900" y="400" width="120" height="44" rx="10" fill="#fff" stroke="#2f80ed" stroke-width="2"/>
+    <text x="960" y="428" fill="#1c5fbf">button</text>
+  </g>
+
+  <!-- child (파랑, 첫 자식에게만) -->
+  <line x1="815" y1="158" x2="815" y2="203" stroke="#2f80ed" stroke-width="2.5" marker-end="url(#b)"/>
+  <line x1="785" y1="252" x2="700" y2="301" stroke="#2f80ed" stroke-width="2.5" marker-end="url(#b)"/>
+  <line x1="945" y1="350" x2="945" y2="397" stroke="#2f80ed" stroke-width="2.5" marker-end="url(#b)"/>
+
+  <!-- sibling (초록) -->
+  <line x1="762" y1="326" x2="896" y2="326" stroke="#27ae60" stroke-width="2.5" marker-end="url(#g)"/>
+  <text x="830" y="318" text-anchor="middle" font-size="14" fill="#1e8449">sibling</text>
+
+  <!-- return (주황 점선, 부모로) -->
+  <line x1="845" y1="204" x2="845" y2="160" stroke="#e67e22" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#o)"/>
+  <line x1="735" y1="302" x2="815" y2="254" stroke="#e67e22" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#o)"/>
+  <line x1="950" y1="302" x2="870" y2="255" stroke="#e67e22" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#o)"/>
+  <line x1="975" y1="398" x2="975" y2="352" stroke="#e67e22" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#o)"/>
+
+  <!-- 범례 -->
+  <g font-size="14">
+    <line x1="600" y1="372" x2="636" y2="372" stroke="#2f80ed" stroke-width="2.5" marker-end="url(#b)"/>
+    <text x="644" y="377" fill="#1c5fbf">child: 첫 번째 자식</text>
+    <line x1="600" y1="396" x2="636" y2="396" stroke="#27ae60" stroke-width="2.5" marker-end="url(#g)"/>
+    <text x="644" y="401" fill="#1e8449">sibling: 다음 형제</text>
+    <line x1="600" y1="420" x2="636" y2="420" stroke="#e67e22" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#o)"/>
+    <text x="644" y="425" fill="#b9601a">return: 부모</text>
+  </g>
+
+  <g font-size="15" fill="#555">
+    <text x="600" y="474">• 위·아래·옆 연결 → 어디서 멈춰도 다음 위치를 앎</text>
+    <text x="600" y="498">• state, props, 변경 표시, 우선순위, DOM 참조를 보관</text>
+    <text x="600" y="522" fill="#555">• 버리지 않고 다음 렌더링에서 재사용</text>
+  </g>
+
+  <text x="550" y="566" text-anchor="middle" font-size="14" fill="#999">※ 예시: App → div → [h1, Counter → button]. 루트(HostRoot) 파이버와 텍스트 자식은 생략했어요.</text>
+  <text x="550" y="588" text-anchor="middle" font-size="14" fill="#999">부모는 첫 자식만 child로 가리키고, 나머지 자식은 sibling으로 줄줄이 이어져요 (단일 연결 리스트).</text>
+</svg>
