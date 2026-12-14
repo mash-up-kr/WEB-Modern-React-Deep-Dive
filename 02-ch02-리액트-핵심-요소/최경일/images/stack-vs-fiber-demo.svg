@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 400" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+  <rect width="1000" height="400" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#222">애니메이션 도중 무거운 업데이트가 들어오면?</text>
+  <text x="500" y="60" text-anchor="middle" font-size="15" fill="#777">공은 매 프레임 움직이는 애니메이션, 중간에 큰 렌더링 작업이 끼어드는 상황 (개념 애니메이션)</text>
+
+  <!-- ===== Before ===== -->
+  <rect x="20" y="80" width="470" height="270" rx="14" fill="#fdf6f5" stroke="#f1c7c2"/>
+  <text x="255" y="112" text-anchor="middle" font-size="19" font-weight="bold" fill="#b03a2e">Before · 스택 재조정자</text>
+  <line x1="60" y1="200" x2="450" y2="200" stroke="#e5e5e5" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="70" cy="200" r="18" fill="#e74c3c">
+    <animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite"
+      values="0 0; 140 0; 140 0; 250 0; 360 0" keyTimes="0; 0.35; 0.65; 0.66; 1"/>
+  </circle>
+  <g opacity="0">
+    <animate attributeName="opacity" dur="4s" repeatCount="indefinite" calcMode="discrete"
+      values="0; 1; 0" keyTimes="0; 0.35; 0.65"/>
+    <rect x="130" y="236" width="250" height="34" rx="8" fill="#e74c3c"/>
+    <text x="255" y="259" text-anchor="middle" font-size="16" font-weight="bold" fill="#fff">렌더링 중… 화면 멈춤</text>
+  </g>
+  <text x="255" y="306" text-anchor="middle" font-size="15" fill="#555">렌더링을 한 번에 끝까지 해야 해서</text>
+  <text x="255" y="328" text-anchor="middle" font-size="15" fill="#555">그동안 공이 멈췄다가 툭 건너뜀</text>
+
+  <!-- ===== After ===== -->
+  <rect x="510" y="80" width="470" height="270" rx="14" fill="#f5faff" stroke="#cfe3fb"/>
+  <text x="745" y="112" text-anchor="middle" font-size="19" font-weight="bold" fill="#1c5fbf">After · Fiber (낮은 우선순위로 처리)</text>
+  <line x1="550" y1="200" x2="940" y2="200" stroke="#e5e5e5" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="560" cy="200" r="18" fill="#2f80ed">
+    <animateTransform attributeName="transform" type="translate" dur="4s" repeatCount="indefinite"
+      values="0 0; 360 0" keyTimes="0; 1"/>
+  </circle>
+  <!-- 조각 단위로 쌓이는 렌더링 -->
+  <text x="620" y="258" font-size="14" fill="#1c5fbf">렌더 작업</text>
+  <rect x="690" y="244" width="200" height="20" rx="5" fill="#e8f4ff" stroke="#2f80ed"/>
+  <rect x="690" y="244" width="0" height="20" rx="5" fill="#2f80ed">
+    <animate attributeName="width" dur="4s" repeatCount="indefinite" calcMode="discrete"
+      values="0; 25; 50; 75; 100; 125; 150; 175; 200; 200"
+      keyTimes="0; 0.1; 0.2; 0.3; 0.4; 0.5; 0.6; 0.7; 0.8; 1"/>
+  </rect>
+  <text x="745" y="306" text-anchor="middle" font-size="15" fill="#555">렌더링을 조각내서 프레임 사이사이에 처리하니</text>
+  <text x="745" y="328" text-anchor="middle" font-size="15" fill="#555">애니메이션이 끊기지 않음</text>
+
+  <text x="500" y="384" text-anchor="middle" font-size="13" fill="#999">※ 실제 동작은 리액트 팀의 fiber-triangle 예제(아래 데모 링크)에서 직접 볼 수 있어요. Fiber의 중단·재개는 React 18 동시성 기능을 쓸 때 동작해요.</text>
+</svg>
