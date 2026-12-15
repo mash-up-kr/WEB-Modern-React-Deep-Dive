@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이벤트 루프 – 01회차 발표</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --fg: #1d1d1f; --muted: #6b6b70; --card: #ffffff; --line: #e3e3e0;
+    --task: #e74c3c; --task-bg: #fdecea; --micro: #27ae60; --micro-bg: #e9f9ee;
+    --raf: #c98d00; --raf-bg: #fff3cc; --render: #8e44ad; --render-bg: #f3e8ff;
+    --web: #2f80ed; --web-bg: #e8f4ff; --stack: #f0a500; --stack-bg: #fff8e1;
+    --code-bg: #1e1f22; --code-fg: #e6e6e6; --accent: #2f80ed;
+    --mono: "JetBrains Mono", "D2Coding", Consolas, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+  code, pre, .mono { font-family: var(--mono); font-variant-ligatures: none; }
+
+  /* ---------- 슬라이드 ---------- */
+  html, body { overflow: hidden; }
+  .deck { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .slide { display: none; flex: 1; min-height: 0; overflow: hidden; padding: 40px 72px 20px; position: relative; }
+  .slide.active { display: block; animation: fade .25s ease; }
+  .slide > .inner { position: absolute; top: 40px; left: 72px; display: flex; flex-direction: column; min-height: 0; transform-origin: top left; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .eyebrow { font-size: 16px; font-weight: 700; color: var(--accent); letter-spacing: .06em; margin-bottom: 6px; }
+  .slide h1 { font-size: 56px; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .slide h2 { font-size: 40px; margin: 0 0 28px; letter-spacing: -0.015em; line-height: 1.3; }
+  .body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .cover { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .sub { font-size: 26px; color: var(--muted); line-height: 1.6; }
+
+  /* 명사형 핵심 리스트 → 큰 카드 */
+  ul.key, ol.key { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2.2vh; counter-reset: k; width: 100%; }
+  ul.key > li, ol.key > li { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 18px;
+    padding: 2.6vh 32px 2.6vh 100px; font-size: clamp(24px, 4.4vh, 48px); font-weight: 650; line-height: 1.3; box-shadow: 0 2px 10px rgba(0,0,0,.04); }
+  ul.key > li::before { content: ""; position: absolute; left: 40px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; border-radius: 6px; background: var(--accent); }
+  ol.key > li { counter-increment: k; }
+  ol.key > li::before { content: counter(k); position: absolute; left: 26px; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: 26px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  ul.key > li small, ol.key > li small { display: block; font-size: .55em; font-weight: 500; color: var(--muted); margin-top: 4px; }
+  .key.cols2 { display: grid; grid-template-columns: 1fr 1fr; }
+  .grid2 ul.key > li, .grid2 ol.key > li { font-size: clamp(20px, 3.4vh, 36px); padding-left: 74px; }
+  .grid2 ul.key > li::before { left: 28px; width: 16px; height: 16px; }
+  .refs > li { font-size: clamp(18px, 2.9vh, 28px) !important; font-weight: 500 !important; padding-top: 1.6vh !important; padding-bottom: 1.6vh !important; }
+
+  /* 코드 위 · 설명 아래 */
+  .stack { display: flex; flex-direction: column; gap: 2.2vh; }
+  .stack > pre.code { font-size: clamp(15px, 2.45vh, 26px); line-height: 1.45; padding: 1.8vh 28px; }
+  .key.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .key.row > li { font-size: clamp(18px, 3vh, 32px); padding: 2.2vh 22px 2.2vh 64px; display: flex; align-items: center; }
+  .key.row > li::before { left: 26px; width: 16px; height: 16px; }
+  .stack > .quiz { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; row-gap: 1.4vh; align-content: start; }
+  .stack > .quiz > * { grid-column: 1; }
+  .stack > .quiz > .explain { grid-column: 2; grid-row: 1 / span 6; display: block; visibility: hidden; border-left: 3px solid var(--line); padding-left: 22px; }
+  .stack > .quiz > .explain.show { visibility: visible; }
+  .stack > .quiz > script { display: none; }
+
+  /* 단계 흐름 카드 */
+  .flow { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; align-items: stretch; gap: 14px; }
+  .flow .arrow { display: flex; align-items: center; font-size: 48px; color: #bbb; }
+  .step { border-radius: 22px; padding: 6vh 18px; text-align: center; background: #fff; border: 3px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 1.6vh; }
+  .step .n { font-size: 22px; font-weight: 800; color: var(--muted); }
+  .step .t { font-size: clamp(26px, 5vh, 52px); font-weight: 800; }
+  .step .d { font-size: clamp(18px, 3.2vh, 32px); color: #444; line-height: 1.35; }
+  .step.task { border-color: var(--task); background: var(--task-bg); } .step.task .t { color: var(--task); }
+  .step.micro { border-color: var(--micro); background: var(--micro-bg); } .step.micro .t { color: var(--micro); }
+  .step.render { border-color: var(--render); background: var(--render-bg); } .step.render .t { color: var(--render); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: stretch; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 26px; }
+  .card h3 { margin: 0 0 12px; font-size: 26px; }
+  .card p { font-size: 22px; line-height: 1.5; margin: 6px 0; }
+  .role { text-align: center; padding: 28px 18px; }
+  .role .emoji { font-size: 56px; }
+  .role .who { font-size: 26px; font-weight: 800; margin-top: 10px; }
+  .role .is { font-size: 20px; color: var(--muted); margin-top: 6px; }
+  .big-claim { font-size: 44px; font-weight: 800; line-height: 1.4; text-align: center; }
+  .big-claim .x { color: var(--task); } .big-claim .o { color: var(--micro); }
+  .callout { border-left: 6px solid var(--accent); background: #eef5ff; padding: 16px 22px; border-radius: 10px; margin-top: 24px; font-size: 24px; line-height: 1.5; }
+  .callout.warn { border-color: var(--task); background: var(--task-bg); }
+  .callout.ok { border-color: var(--micro); background: var(--micro-bg); }
+
+  /* 그림 슬라이드 */
+  .figure-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; }
+  .figure-wrap img { max-width: 100%; max-height: calc(100vh - 220px); width: auto; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; cursor: zoom-in; }
+  .figure-wrap.fit { position: relative; min-height: 200px; }
+  .figure-wrap.fit img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; box-sizing: border-box; }
+  .rt-flow { flex: 1; display: flex; flex-direction: column; min-height: 0; gap: 12px; }
+  .rt-flow svg { width: 100%; height: auto; max-height: calc(100vh - 300px); background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+  .rt-flow [data-k] { transition: opacity .3s; }
+  .rt-flow.dim [data-k] { opacity: .13; }
+  .rt-flow.dim [data-k].on { opacity: 1; }
+  .rt-cap { display: flex; align-items: center; gap: 12px; }
+  .rt-cap .txt { flex: 1; background: #fffbe6; border: 1px solid #f3d27a; border-radius: 10px; padding: 10px 16px; font-size: clamp(16px, 2.4vh, 24px); line-height: 1.4; }
+  .rt-cap .out { font-family: var(--mono); background: #111; color: #7cfc9a; padding: 10px 14px; border-radius: 10px; min-width: 9em; font-size: clamp(15px, 2.2vh, 22px); white-space: nowrap; }
+  .rt-cap .cnt { color: var(--muted); font-size: 15px; min-width: 3.5em; text-align: right; }
+  .figure-wrap img.ext { cursor: zoom-in; padding: 24px; min-width: 45%; max-height: 100%; box-sizing: border-box; }
+  .fig-read { margin-top: 16px; }
+  .fig-read > li { font-size: clamp(17px, 2.6vh, 26px); }
+  .hint { text-align: center; font-size: 15px; color: var(--muted); margin-top: 8px; }
+  .lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85); z-index: 50; align-items: center; justify-content: center; cursor: zoom-out; }
+  .lightbox.open { display: flex; }
+  .lightbox img { width: 96vw; height: 94vh; object-fit: contain; background: #fff; border-radius: 10px; }
+
+  pre.code { background: var(--code-bg); color: var(--code-fg); padding: 20px 24px; border-radius: 14px; font-size: 22px; line-height: 1.6; overflow-x: auto; margin: 0; }
+  pre.code .c { color: #7f8c8d; }
+  pre.code .hl { background: rgba(255, 210, 90, .22); }
+  table.t { border-collapse: collapse; width: 100%; font-size: 22px; background: var(--card); }
+  table.t th, table.t td { border: 1px solid var(--line); padding: 14px 16px; text-align: left; vertical-align: middle; }
+  table.t th { background: #f0f0ed; }
+  .pill { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: .8em; font-weight: 700; }
+  .pill.task { background: var(--task-bg); color: var(--task); }
+  .pill.micro { background: var(--micro-bg); color: var(--micro); }
+  .pill.raf { background: var(--raf-bg); color: var(--raf); }
+  .pill.render { background: var(--render-bg); color: var(--render); }
+
+  /* ---------- 하단 바 ---------- */
+  .bar { display: flex; align-items: center; gap: 12px; padding: 10px 24px; border-top: 1px solid var(--line); background: #fff; font-size: 14px; color: var(--muted); }
+  .bar .progress { flex: 1; height: 4px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar .progress > div { height: 100%; background: var(--accent); transition: width .2s; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 9px 18px; font-size: 18px; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  .bar button { font-size: 14px; padding: 6px 12px; }
+  .notes { display: none; position: fixed; right: 16px; bottom: 60px; width: 380px; max-height: 50vh; overflow-y: auto;
+    background: #222; color: #eee; padding: 14px 16px; border-radius: 10px; font-size: 15px; line-height: 1.6; box-shadow: 0 8px 30px rgba(0,0,0,.25); z-index: 40; }
+  body.show-notes .notes.current { display: block; }
+
+  /* ---------- 시각화 ---------- */
+  .viz { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; flex: 1; min-height: 0; }
+  .viz .chip { white-space: normal; word-break: break-all; }
+  .viz .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-height: 110px; }
+  .viz .panel h4 { margin: 0 0 8px; font-size: 17px; }
+  .viz .codebox { grid-row: span 3; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 12px 0; font-family: var(--mono); font-variant-ligatures: none; font-size: clamp(13px, min(2.2vh, 1.12vw), 20px); line-height: 1.7; overflow-y: auto; overflow-x: hidden; }
+  .viz .codebox .ln { padding: 0 12px 0 46px; text-indent: -32px; white-space: pre-wrap; overflow-wrap: anywhere; display: block; border-left: 5px solid transparent; }
+  .viz .codebox .ln .no { color: #6c6c70; display: inline-block; width: 32px; text-indent: 0; user-select: none; }
+  .viz .codebox .ln.hl { background: rgba(255, 210, 90, .2); border-left-color: #ffd25a; }
+  .items { display: flex; flex-direction: column; gap: 6px; }
+  .items.row { flex-direction: row; flex-wrap: wrap; }
+  .stackcol { display: flex; flex-direction: column-reverse; gap: 6px; }
+  .chip { padding: 7px 11px; border-radius: 8px; font-size: 16px; font-family: var(--mono); font-variant-ligatures: none; animation: pop .25s ease; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  .chip.stack { background: var(--stack-bg); border: 1px solid var(--stack); }
+  .chip.web { background: var(--web-bg); border: 1px solid var(--web); }
+  .chip.micro { background: var(--micro-bg); border: 1px solid var(--micro); }
+  .chip.task { background: var(--task-bg); border: 1px solid var(--task); }
+  .chip.raf { background: var(--raf-bg); border: 1px solid var(--raf); }
+  .empty { color: #bbb; font-size: 14px; }
+  .console { background: #111; color: #9ef5a8; font-family: var(--mono); border-radius: 12px; padding: 10px 14px; min-height: 110px; font-size: 18px; }
+  .phase { display: flex; gap: 8px; margin: 0 0 12px; flex-wrap: wrap; }
+  .phase span { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); font-size: 16px; color: var(--muted); background: #fff; }
+  .phase span.on.task { background: var(--task); color: #fff; border-color: var(--task); }
+  .phase span.on.micro { background: var(--micro); color: #fff; border-color: var(--micro); }
+  .phase span.on.render { background: var(--render); color: #fff; border-color: var(--render); }
+  .phase span.on.sync { background: #333; color: #fff; border-color: #333; }
+  .vfoot { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+  .vnote { flex: 1; background: #fffbe6; border: 1px solid #f0d36b; border-radius: 10px; padding: 12px 16px; font-size: 21px; line-height: 1.45; min-height: 56px; }
+  .vcount { color: var(--muted); font-size: 15px; white-space: nowrap; }
+
+  /* ---------- 퀴즈 ---------- */
+  .quiz { display: flex; flex-direction: column; gap: 14px; }
+  .quiz input { font: inherit; font-size: 24px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; width: 100%; font-family: var(--mono); }
+  .quiz .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .result { font-size: 26px; font-weight: 800; min-height: 34px; }
+  .result.ok { color: var(--micro); } .result.no { color: var(--task); }
+  .runout { font-family: var(--mono); background: #111; color: #9ef5a8; padding: 12px 16px; border-radius: 10px; min-height: 52px; font-size: 22px; }
+  .explain { display: none; }
+  .explain.show { display: block; }
+  .explain ul.key { gap: 8px; }
+  .explain ul.key > li { font-size: 22px; font-weight: 500; padding: 2px 0 2px 28px; background: none; border: 0; box-shadow: none; border-radius: 0; }
+  .explain ul.key > li::before { width: 10px; height: 10px; left: 6px; top: .75em; }
+
+  /* ---------- 데모 ---------- */
+  .big-num { font-size: 72px; font-weight: 800; font-family: var(--mono); text-align: center; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-top: 14px; }
+  .status { font-size: 34px; font-weight: 800; padding: 22px; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-top: 14px; }
+  .track { position: relative; height: 90px; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 8px 0 22px; }
+  .box { position: absolute; top: 16px; left: 16px; width: 58px; height: 58px; border-radius: 12px; }
+  .box.css { background: var(--micro); animation: slide 2s ease-in-out infinite alternate; }
+  .box.js { background: var(--task); }
+  @keyframes slide { from { transform: translateX(0); } to { transform: translateX(var(--dist, 380px)); } }
+  .label { font-size: 22px; font-weight: 700; }
+
+  /* 노트북 등 낮은 화면 */
+  @media (max-height: 800px) {
+    .slide { padding: 26px 56px 14px; }
+    .slide h2 { font-size: 32px; margin-bottom: 16px; }
+    .grid2 pre.code, .card pre.code { font-size: 16px !important; padding: 12px 16px; }
+    .card { padding: 16px 20px; }
+    .card h3 { font-size: 22px; margin-bottom: 8px; }
+    .big-num { font-size: 48px; padding: 8px; margin-top: 10px; }
+    .status { font-size: 24px; padding: 12px; margin-top: 10px; }
+    .callout { font-size: 19px; margin-top: 12px; padding: 10px 16px; }
+    .explain ul.key { gap: 4px; } .explain ul.key > li { font-size: 18px; }
+    .quiz { gap: 10px; } .quiz input { font-size: 20px; padding: 8px 12px; } .runout { font-size: 18px; min-height: 40px; }
+    .result { font-size: 22px; min-height: 26px; }
+    button { font-size: 16px; padding: 7px 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 표지 -->
+<section class="slide">
+  <div class="cover">
+    <div class="eyebrow">모던 리액트 Deep Dive · 01회차 · 1.5</div>
+    <h1>이벤트 루프와 비동기</h1>
+    <p class="sub">싱글 스레드인데 비동기가 되는 이유<br>그리고 requestAnimationFrame의 실행 시점</p>
+    <p style="font-size:16px;color:var(--muted);margin-top:40px">← → 슬라이드 이동 · 시각화에서 ↓ ↑ 단계 이동 · N 발표 노트 · F 전체 화면 · 그림 클릭 시 확대</p>
+  </div>
+  <div class="notes">인사, 주제 소개. "다들 아는 기초는 짧게, 헷갈리는 문제 위주" 예고.</div>
+</section>
+
+<!-- 2 목차 -->
+<section class="slide">
+  <div class="eyebrow">오늘의 흐름</div>
+  <h2>순서</h2>
+  <div class="body">
+    <ol class="key cols2">
+      <li>워밍업 퀴즈</li>
+      <li>런타임 구조 따라가기 · 규칙 복습</li>
+      <li>async / await 따라가기</li>
+      <li>requestAnimationFrame과 렌더링</li>
+      <li>라이브 데모 3개</li>
+      <li>헷갈리는 문제 3개</li>
+      <li>리액트와의 연결</li>
+      <li>정리</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 3 워밍업 퀴즈 1 -->
+<section class="slide">
+  <div class="eyebrow">워밍업 1</div>
+  <h2>출력 순서는?</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">console.log('1');
+setTimeout(() =&gt; console.log('A'), 1000);
+setTimeout(() =&gt; console.log('B'), 0);
+Promise.resolve().then(() =&gt; console.log('3'));
+console.log('4');</pre>
+      <div class="card quiz" data-answer="1 4 3 B A">
+        <input placeholder="출력 순서 (공백 구분)">
+        <div class="row"><button class="primary" data-check>정답 확인</button><button data-run>실제 실행</button><button data-reveal>해설</button></div>
+        <div class="result"></div>
+        <div class="runout"></div>
+        <div class="explain">
+          <ul class="key">
+            <li>정답: 1 → 4 → 3 → B → (1초 뒤) A</li>
+            <li>지연 값 = 타이머끼리의 순서를 정함 · 먼저 등록한 A보다 B가 먼저</li>
+            <li>마이크로태스크 3은 여전히 모든 타이머보다 먼저</li>
+          </ul>
+        </div>
+        <script type="text/x-quiz">console.log('1');
+setTimeout(() => { console.log('A'); }, 1000);
+setTimeout(() => { console.log('B'); }, 0);
+Promise.resolve().then(() => { console.log('3'); });
+console.log('4');</script>
+      </div>
+    </div>
+  </div>
+  <div class="notes">흔한 오답: 1 4 3 A B (등록 순서대로라는 착각). 타이머 콜백은 "시간이 다 된 것부터" 태스크 큐에 들어감.</div>
+</section>
+
+<!-- 3-2 워밍업 퀴즈 2 -->
+<section class="slide">
+  <div class="eyebrow">워밍업 2</div>
+  <h2>셋 다 1000ms라면?</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">setTimeout(() =&gt; console.log('A'), 1000);
+new Promise((r) =&gt; setTimeout(r, 1000)).then(() =&gt; console.log('B'));
+setTimeout(() =&gt; console.log('C'), 1000);</pre>
+      <div class="card quiz" data-answer="A B C">
+        <input placeholder="출력 순서 (공백 구분)">
+        <div class="row"><button class="primary" data-check>정답 확인</button><button data-run>실제 실행</button><button data-reveal>해설</button></div>
+        <div class="result"></div>
+        <div class="runout"></div>
+        <div class="explain">
+          <ul class="key">
+            <li>정답: A → B → C (1초 뒤 한꺼번에)</li>
+            <li>B의 지연 = Promise가 아니라 setTimeout(r, 1000)</li>
+            <li>두 번째 타이머가 resolve → 그 태스크 끝나자마자 B (마이크로태스크)</li>
+            <li>그다음 태스크에서 C</li>
+          </ul>
+        </div>
+        <script type="text/x-quiz">setTimeout(() => console.log('A'), 1000);
+new Promise((r) => setTimeout(r, 1000)).then(() => console.log('B'));
+setTimeout(() => console.log('C'), 1000);</script>
+      </div>
+    </div>
+  </div>
+  <div class="notes">흔한 오답 2가지: B A C("Promise니까 먼저"), A C B("then이니까 맨 나중"). then에는 지연 인자가 없음 → 지연이 필요하면 타이머를 Promise로 감쌈(sleep 패턴).</div>
+</section>
+
+<!-- 런타임 구조 흐름 -->
+<section class="slide" data-flow>
+  <div class="eyebrow">구조 · ↓ 키로 한 단계씩</div>
+  <h2 style="margin-bottom:12px">워밍업 1이 런타임을 지나가는 순서</h2>
+  <div class="rt-flow">
+    <svg viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif" font-size="14">
+  <defs>
+    <marker id="rtArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="900" height="560" fill="#ffffff"/>
+  <text x="450" y="28" text-anchor="middle" font-size="18" font-weight="bold" fill="#222">브라우저 자바스크립트 런타임 구조</text>
+<g data-k="stack">
+  <!-- JS Engine -->
+  <rect x="20" y="45" width="300" height="300" rx="10" fill="#fff8e1" stroke="#f0a500" stroke-width="2"/>
+  <text x="170" y="68" text-anchor="middle" font-weight="bold" fill="#8a5a00">자바스크립트 엔진 (메인 스레드)</text>
+  <rect x="35" y="80" width="125" height="250" rx="6" fill="#ffffff" stroke="#c9a14a"/>
+  <text x="97" y="100" text-anchor="middle" font-weight="bold">Heap</text>
+  <text x="97" y="118" text-anchor="middle" font-size="12" fill="#666">객체가 저장되는 곳</text>
+  <circle cx="70" cy="160" r="14" fill="#ffe0a3"/><circle cx="120" cy="190" r="18" fill="#ffe0a3"/>
+  <circle cx="80" cy="235" r="12" fill="#ffe0a3"/><circle cx="125" cy="270" r="14" fill="#ffe0a3"/>
+  <rect x="175" y="80" width="130" height="250" rx="6" fill="#ffffff" stroke="#c9a14a"/>
+  <text x="240" y="100" text-anchor="middle" font-weight="bold">Call Stack</text>
+  <text x="240" y="118" text-anchor="middle" font-size="12" fill="#666">한 번에 하나씩 실행</text>
+  <rect x="190" y="220" width="100" height="30" rx="4" fill="#ffd27a" stroke="#c98d00"/>
+  <text x="240" y="240" text-anchor="middle" font-size="13">console.log()</text>
+  <rect x="190" y="252" width="100" height="30" rx="4" fill="#ffd27a" stroke="#c98d00"/>
+  <text x="240" y="272" text-anchor="middle" font-size="13">foo()</text>
+  <rect x="190" y="284" width="100" height="30" rx="4" fill="#ffd27a" stroke="#c98d00"/>
+  <text x="240" y="304" text-anchor="middle" font-size="13">main (script)</text>
+</g>
+<g data-k="web">
+  <!-- Web APIs -->
+  <rect x="580" y="45" width="300" height="200" rx="10" fill="#e8f4ff" stroke="#2f80ed" stroke-width="2"/>
+  <text x="730" y="68" text-anchor="middle" font-weight="bold" fill="#1b4f8f">Web APIs (브라우저가 처리)</text>
+  <text x="600" y="100" fill="#222">• setTimeout / setInterval (타이머)</text>
+  <text x="600" y="128" fill="#222">• fetch / XMLHttpRequest (네트워크)</text>
+  <text x="600" y="156" fill="#222">• DOM 이벤트 (click, input …)</text>
+  <text x="600" y="184" fill="#222">• requestAnimationFrame 등록</text>
+  <text x="600" y="222" font-size="12" fill="#666">엔진 바깥, 브라우저의 다른 스레드가 기다려 준다</text>
+</g>
+<g data-k="render">
+  <!-- Rendering -->
+  <rect x="345" y="255" width="215" height="90" rx="10" fill="#f3e8ff" stroke="#8e44ad" stroke-width="2"/>
+  <text x="452" y="280" text-anchor="middle" font-weight="bold" fill="#5b2c83">렌더링 단계</text>
+  <text x="452" y="305" text-anchor="middle" font-size="13">rAF 콜백 → Style → Layout</text>
+  <text x="452" y="327" text-anchor="middle" font-size="13">→ Paint → Composite</text>
+</g>
+<g data-k="micro">
+  <!-- Queues -->
+  <rect x="345" y="385" width="535" height="62" rx="8" fill="#e9f9ee" stroke="#27ae60" stroke-width="2"/>
+  <text x="360" y="410" font-weight="bold" fill="#1e7a45">Microtask Queue</text>
+  <text x="360" y="432" font-size="12" fill="#1e7a45">스택이 빌 때마다 전부 비움</text>
+  <rect x="560" y="397" width="95" height="38" rx="4" fill="#c8f0d6" stroke="#27ae60"/><text x="607" y="421" text-anchor="middle" font-size="13">then 콜백</text>
+  <rect x="665" y="397" width="95" height="38" rx="4" fill="#c8f0d6" stroke="#27ae60"/><text x="712" y="421" text-anchor="middle" font-size="13">await 이후</text>
+  <rect x="770" y="397" width="100" height="38" rx="4" fill="#c8f0d6" stroke="#27ae60"/><text x="820" y="421" text-anchor="middle" font-size="12">queueMicrotask</text>
+</g>
+<g data-k="task">
+  <rect x="345" y="465" width="535" height="62" rx="8" fill="#fdecea" stroke="#e74c3c" stroke-width="2"/>
+  <text x="360" y="490" font-weight="bold" fill="#a93226">Task Queue (매크로태스크)</text>
+  <text x="360" y="512" font-size="12" fill="#a93226">한 바퀴에 하나씩 꺼냄</text>
+  <rect x="560" y="477" width="95" height="38" rx="4" fill="#f8c9c4" stroke="#e74c3c"/><text x="607" y="501" text-anchor="middle" font-size="13">타이머 콜백</text>
+  <rect x="665" y="477" width="95" height="38" rx="4" fill="#f8c9c4" stroke="#e74c3c"/><text x="712" y="501" text-anchor="middle" font-size="13">click 콜백</text>
+  <rect x="770" y="477" width="100" height="38" rx="4" fill="#f8c9c4" stroke="#e74c3c"/><text x="820" y="501" text-anchor="middle" font-size="13">message 콜백</text>
+</g>
+<g data-k="loop">
+  <!-- Event loop -->
+  <circle cx="160" cy="455" r="62" fill="#ffffff" stroke="#333" stroke-width="2.5" stroke-dasharray="8 5"/>
+  <text x="160" y="450" text-anchor="middle" font-weight="bold" font-size="16">Event Loop</text>
+  <text x="160" y="472" text-anchor="middle" font-size="12" fill="#555">스택이 비었나?</text>
+</g>
+<g data-k="a1">
+  <line x1="305" y1="150" x2="575" y2="150" stroke="#333" stroke-width="1.8" marker-end="url(#rtArr)"/>
+  <text x="440" y="140" text-anchor="middle" font-size="12.5" fill="#333">① 기다리는 일은 위임</text>
+</g>
+<g data-k="a2">
+  <path d="M860,245 L860,375" stroke="#333" stroke-width="1.8" fill="none" marker-end="url(#rtArr)"/>
+  <path d="M875,245 L875,300 Q890,300 890,320 L890,455" stroke="#e74c3c" stroke-width="1.8" fill="none" marker-end="url(#rtArr)"/>
+  <text x="845" y="300" text-anchor="end" font-size="12" fill="#333">② 끝나면 콜백을</text>
+  <text x="845" y="316" text-anchor="end" font-size="12" fill="#333">큐에 넣음</text>
+</g>
+<g data-k="a3m">
+  <line x1="345" y1="416" x2="225" y2="440" stroke="#27ae60" stroke-width="1.8" marker-end="url(#rtArr)"/>
+</g>
+<g data-k="a3t">
+  <line x1="345" y1="496" x2="222" y2="470" stroke="#e74c3c" stroke-width="1.8" marker-end="url(#rtArr)"/>
+</g>
+<g data-k="a3up">
+  <line x1="185" y1="395" x2="225" y2="335" stroke="#333" stroke-width="1.8" marker-end="url(#rtArr)"/>
+  <text x="70" y="370" font-size="12" fill="#333">③ 스택이 비면</text>
+  <text x="70" y="386" font-size="12" fill="#333">큐에서 꺼내 실행</text>
+</g>
+<g data-k="a4">
+  <line x1="215" y1="420" x2="345" y2="320" stroke="#8e44ad" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#rtArr)"/>
+  <text x="262" y="385" font-size="12" fill="#5b2c83">④ 필요하면 렌더링</text>
+</g>
+</svg>
+    <div class="rt-cap">
+      <button data-act="prev">◀ 이전</button>
+      <div class="txt"></div>
+      <div class="out"></div>
+      <button class="primary" data-act="next">다음 ▶</button>
+      <span class="cnt"></span>
+    </div>
+  </div>
+  <div class="notes">워밍업 1 코드(1, 타이머 A 1000ms, 타이머 B 0ms, Promise 3, 4)를 그림 위에서 따라감. 핵심: Promise.then 콜백은 Web API를 거치지 않고 바로 마이크로태스크 큐로. B는 0ms라 먼저 태스크 큐로, A는 1초 동안 Web API에서 대기. 지연 값은 타이머끼리 순서만 정함.</div>
+</section>
+
+<!-- 비동기 vs 병렬 -->
+<section class="slide">
+  <div class="eyebrow">용어 정리</div>
+  <h2>비동기는 진짜, 병렬은 아님</h2>
+  <div class="body">
+    <ul class="key">
+      <li>비동기 ✅ 결과를 기다리지 않고 다음 코드로 · 결과는 나중에 콜백으로</li>
+      <li>기다림은 실제로 동시에 진행 <small>타이머·네트워크는 브라우저·OS가 처리</small></li>
+      <li>병렬 ❌ JS 코드끼리는 한 번에 하나씩 <small>콜백도 메인 스레드에서 차례로</small></li>
+      <li>Promise로 감싼 무거운 계산 → 여전히 메인 스레드 · 병렬이 필요하면 Web Worker</li>
+    </ul>
+  </div>
+  <div class="notes">"싱글 스레드인데 비동기처럼 보이는 것 아니냐"는 질문에 대한 답. 비동기(asynchrony)와 병렬(parallelism)은 다른 개념. Promise.resolve().then은 기다릴 바깥 작업이 없어서 순서만 미루는 것.</div>
+</section>
+
+<!-- 8 두 종류의 큐 -->
+<section class="slide">
+  <div class="eyebrow">복습 · 큐의 종류</div>
+  <h2>태스크 큐 vs 마이크로태스크 큐</h2>
+  <div class="body">
+    <table class="t">
+      <tr><th></th><th><span class="pill task">태스크 (매크로태스크)</span></th><th><span class="pill micro">마이크로태스크</span></th></tr>
+      <tr><td><b>대표 API</b></td><td><code>setTimeout</code>, <code>setInterval</code>, DOM 이벤트, <code>MessageChannel</code></td><td><code>Promise.then</code>, <code>await</code> 이후 코드, <code>queueMicrotask</code></td></tr>
+      <tr><td><b>한 바퀴에</b></td><td>1개</td><td>큐가 빌 때까지 전부</td></tr>
+      <tr><td><b>처리 시점</b></td><td>이벤트 루프가 하나씩 선택</td><td>태스크가 끝날 때마다 (스택이 빌 때마다) 전부</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 9 그림: 한 바퀴 -->
+<section class="slide">
+  <div class="eyebrow">그림</div>
+  <h2>이벤트 루프 한 바퀴</h2>
+  <div class="figure-wrap fit"><img src="./images/event-loop-cycle.svg" alt="이벤트 루프 한 바퀴"></div>
+  <ul class="key row fig-read">
+    <li>① 줄 선 태스크 중 딱 1개 실행</li>
+    <li>② 마이크로태스크는 줄이 빌 때까지 전부</li>
+    <li>③ 화면 그릴 때만 렌더링 → 다시 ①</li>
+  </ul>
+  <div class="hint">클릭하면 확대</div>
+</section>
+
+<!-- 10 핵심 규칙 -->
+<section class="slide">
+  <div class="eyebrow">핵심 규칙</div>
+  <h2>이것만 기억</h2>
+  <div class="body">
+    <div class="flow">
+      <div class="step"><div class="n">STEP 1</div><div class="t">콜 스택</div><div class="d">지금 코드를 끝까지 실행<br><small style="color:var(--muted)">처음엔 스크립트 전체</small></div></div>
+      <div class="arrow">→</div>
+      <div class="step micro"><div class="n">STEP 2</div><div class="t">마이크로<br>태스크</div><div class="d">스택이 비면 전부 실행<br><small style="color:var(--muted)">새로 추가된 것까지</small></div></div>
+      <div class="arrow">→</div>
+      <div class="step render"><div class="n">STEP 3</div><div class="t">렌더링</div><div class="d">필요할 때만<br><small style="color:var(--muted)">rAF → Style → Layout → Paint</small></div></div>
+      <div class="arrow">→</div>
+      <div class="step task"><div class="n">STEP 4</div><div class="t">태스크</div><div class="d">큐에서 1개 꺼내 콜 스택에<br><small style="color:var(--muted)">= 매크로태스크 · ↻ 다시 STEP 1</small></div></div>
+    </div>
+    <div class="callout">마이크로태스크가 "먼저" = 스택이 빌 때마다 <b>마이크로 전부 → 그다음 매크로 1개</b> · 실행 중인 코드를 끊고 끼어들지는 않음</div>
+  </div>
+  <div class="notes">이 슬라이드 하나만 기억하면 된다고 강조. 콜 스택 기준으로 읽기: 지금 코드 끝 → 스택이 비면 마이크로태스크 전부 → (필요하면) 렌더링 → 태스크 큐에서 1개를 콜 스택에 올림 → 반복.</div>
+</section>
+
+<!-- 15 시각화 ② -->
+<section class="slide" data-viz="1">
+  <div class="eyebrow">시각화 ① · ↓ 키로 한 단계씩</div>
+  <h2 style="margin-bottom:14px">async / await 따라가기</h2>
+  <div class="viz-mount"></div>
+</section>
+
+<!-- 17 그림: rAF 실행 흐름 -->
+<section class="slide">
+  <div class="eyebrow">requestAnimationFrame · 책 p.78</div>
+  <h2>rAF = 화면 그리기 직전에 실행</h2>
+  <div class="figure-wrap fit"><img src="./images/raf-flow.svg" alt="이벤트 루프 한 바퀴와 rAF의 실행 위치"></div>
+  <ul class="key row fig-read">
+    <li>태스크 X · 마이크로태스크 X</li>
+    <li>③ 아니오 → 바로 ①</li>
+    <li>그릴 차례 ≈ 1초에 60번</li>
+  </ul>
+  <div class="hint">클릭하면 확대</div>
+  <div class="notes">① 태스크 → ② 마이크로태스크 → ③ 그릴 차례인지 판단 → 예면 ④ rAF → ⑤ 스타일·레이아웃·페인트. 아니면 렌더링 없이 다시 ①. 그래서 setTimeout과 rAF의 순서는 "그 바퀴가 그릴 차례인지"에 따라 달라짐.</div>
+</section>
+
+<!-- 22 데모 ① -->
+<section class="slide">
+  <div class="eyebrow">라이브 데모 ①</div>
+  <h2>동기 작업은 렌더링을 막음</h2>
+  <div class="body">
+    <div class="grid2">
+      <div class="card">
+        <h3>A. 바로 1.5초 작업</h3>
+        <pre class="code" style="font-size:18px">msg.textContent = '처리 중...';
+heavyWork(1500);
+msg.textContent = '완료!';</pre>
+        <div style="margin-top:14px"><button class="primary" id="blockA">실행</button></div>
+        <div class="status" id="msgA">대기 중</div>
+      </div>
+      <div class="card">
+        <h3>B. 화면을 그린 뒤 실행</h3>
+        <pre class="code" style="font-size:18px">msg.textContent = '처리 중...';
+requestAnimationFrame(() =&gt; {
+  setTimeout(() =&gt; {   <span class="c">// 페인트 이후 태스크</span>
+    heavyWork(1500);
+    msg.textContent = '완료!';
+  }, 0);
+});</pre>
+        <div style="margin-top:14px"><button class="primary" id="blockB">실행</button></div>
+        <div class="status" id="msgB">대기 중</div>
+      </div>
+    </div>
+    <div class="callout">A: "처리 중..." 안 보임 → 렌더링은 태스크가 끝난 뒤 · B: rAF로 다음 프레임 확보 → 그린 뒤 무거운 작업</div>
+  </div>
+  <div class="notes">A 먼저 → 화면 멈춤, "처리 중" 표시 안 됨. B → 표시됨. setTimeout(0)만으로는 그 사이 렌더링이 보장되지 않음 → rAF 안에서 setTimeout을 거는 패턴 사용</div>
+</section>
+
+<!-- 23 데모 ② -->
+<section class="slide">
+  <div class="eyebrow">라이브 데모 ②</div>
+  <h2>숫자를 300번 바꾸면, 화면엔 몇 번 보일까?</h2>
+  <div class="body">
+    <div class="grid2">
+      <div class="card">
+        <h3><span class="pill micro">queueMicrotask</span></h3>
+        <pre class="code" style="font-size:18px">function tick() {
+  el.textContent = ++n;
+  if (n &lt; 300) queueMicrotask(tick);
+}</pre>
+        <div style="margin-top:14px"><button class="primary" id="microRun">실행</button></div>
+        <div class="big-num" id="microNum">0</div>
+      </div>
+      <div class="card">
+        <h3><span class="pill raf">requestAnimationFrame</span></h3>
+        <pre class="code" style="font-size:18px">function tick() {
+  el.textContent = ++n;
+  if (n &lt; 300) requestAnimationFrame(tick);
+}</pre>
+        <div style="margin-top:14px"><button class="primary" id="rafRun">실행</button></div>
+        <div class="big-num" id="rafNum">0</div>
+      </div>
+    </div>
+    <div class="callout">왼쪽: 0 → <b>300 한 번에</b> · 마이크로태스크가 다 끝나야 렌더링 → 1~299는 그려질 틈 없음<br>오른쪽: 1, 2, 3… <b>올라가는 게 보임</b> · rAF = 그릴 때마다 1번 → 숫자마다 화면에 그려짐 (약 5초)</div>
+  </div>
+  <div class="notes">질문 먼저: "둘 다 숫자를 300번 바꾸는데 화면은 어떻게 다를까?" 왼쪽은 300번 바꿔도 화면은 마지막 300만 한 번 그려짐 → 마이크로태스크 사이엔 렌더링이 없다는 증거. 오른쪽은 프레임마다 한 번씩 그려서 1부터 올라감(60Hz면 약 5초). 핵심: 화면은 "이벤트 루프가 렌더링 단계에 갈 때만" 바뀜.</div>
+</section>
+
+<!-- 27 시각화 ④ -->
+<section class="slide" data-viz="3">
+  <div class="eyebrow">시각화 ② · ↓ 키로 한 단계씩</div>
+  <h2 style="margin-bottom:14px">마이크로태스크 안에서 큐에 추가하면</h2>
+  <div class="viz-mount"></div>
+</section>
+
+<!-- 28 퀴즈 3 -->
+<section class="slide">
+  <div class="eyebrow">문제 1 · ★★★</div>
+  <h2>태스크 안의 마이크로태스크</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">setTimeout(() =&gt; {
+  console.log('t1');
+  Promise.resolve().then(() =&gt; console.log('p-in-t1'));
+}, 0);
+setTimeout(() =&gt; console.log('t2'), 0);
+Promise.resolve().then(() =&gt; {
+  console.log('p1');
+  setTimeout(() =&gt; console.log('t3'), 0);
+});
+console.log('sync');</pre>
+      <div class="card quiz" data-answer="sync p1 t1 p-in-t1 t2 t3">
+        <input placeholder="출력 순서 (공백 구분)">
+        <div class="row"><button class="primary" data-check>정답 확인</button><button data-run>실제 실행</button><button data-reveal>해설</button></div>
+        <div class="result"></div><div class="runout"></div>
+        <div class="explain"><ul class="key">
+          <li>정답: sync p1 t1 p-in-t1 t2 t3</li>
+          <li>t1 태스크 종료 직후 마이크로태스크 처리 → p-in-t1이 t2보다 먼저</li>
+          <li>t3: p1 안에서 등록 → 이미 줄 선 t1, t2 뒤</li>
+        </ul></div>
+        <script type="text/x-quiz">setTimeout(() => {
+  console.log('t1');
+  Promise.resolve().then(() => console.log('p-in-t1'));
+}, 0);
+setTimeout(() => console.log('t2'), 0);
+Promise.resolve().then(() => {
+  console.log('p1');
+  setTimeout(() => console.log('t3'), 0);
+});
+console.log('sync');</script>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 29 퀴즈 4 -->
+<section class="slide">
+  <div class="eyebrow">문제 2 · ★★★★★ 보스</div>
+  <h2>then에서 Promise를 반환하면</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">Promise.resolve()
+  .then(() =&gt; { console.log(0); return Promise.resolve(4); })
+  .then((x) =&gt; console.log(x));
+Promise.resolve()
+  .then(() =&gt; console.log(1))
+  .then(() =&gt; console.log(2))
+  .then(() =&gt; console.log(3))
+  .then(() =&gt; console.log(5))
+  .then(() =&gt; console.log(6));</pre>
+      <div class="card quiz" data-answer="0 1 2 3 4 5 6">
+        <input placeholder="출력 순서 (공백 구분)">
+        <div class="row"><button class="primary" data-check>정답 확인</button><button data-run>실제 실행</button><button data-reveal>해설</button></div>
+        <div class="result"></div><div class="runout"></div>
+        <div class="explain"><ul class="key">
+          <li>정답: 0 1 2 3 4 5 6</li>
+          <li>then은 앞 then이 끝나야 줄 섬 → 두 체인이 한 칸씩 번갈아</li>
+          <li>Promise를 반환하면 → 출력 없는 작업 2칸 추가</li>
+          <li>그래서 4는 2칸 늦게, 맨 뒤 X <small>다음 슬라이드에서 한 칸씩</small></li>
+        </ul></div>
+        <script type="text/x-quiz">Promise.resolve().then(() => { console.log(0); return Promise.resolve(4); }).then((x) => console.log(x));
+Promise.resolve().then(() => console.log(1)).then(() => console.log(2)).then(() => console.log(3)).then(() => console.log(5)).then(() => console.log(6));</script>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 문제 2 해설: 큐 따라가기 -->
+<section class="slide">
+  <div class="eyebrow">문제 2 해설 · 마이크로태스크 큐 한 칸씩</div>
+  <h2>4는 왜 딱 2칸만 밀릴까</h2>
+  <div class="body">
+    <table class="t">
+      <tr><th>차례</th><th>실행</th><th>출력</th><th>끝나고 큐 뒤에 줄 서는 것</th></tr>
+      <tr><td>1</td><td>위 체인 첫 then</td><td><b>0</b></td><td>Promise 반환 → <span class="pill micro">작업 ① 그 Promise에 then 걸기</span></td></tr>
+      <tr><td>2</td><td>아래 체인</td><td><b>1</b></td><td>then(2)</td></tr>
+      <tr><td>3</td><td>작업 ①</td><td>–</td><td><span class="pill micro">작업 ② 값 4로 바깥 Promise 완료</span></td></tr>
+      <tr><td>4</td><td>아래 체인</td><td><b>2</b></td><td>then(3)</td></tr>
+      <tr><td>5</td><td>작업 ②</td><td>–</td><td>then(x) <small style="color:var(--muted)">이제야 줄 섬</small></td></tr>
+      <tr><td>6</td><td>아래 체인</td><td><b>3</b></td><td>then(5)</td></tr>
+      <tr><td>7</td><td>위 체인 then(x)</td><td><b>4</b></td><td>–</td></tr>
+      <tr><td>8~9</td><td>아래 체인</td><td><b>5, 6</b></td><td></td></tr>
+    </table>
+    <div class="callout">그냥 <code>return 4</code>였다면 작업 ①② 없음 → <b>0 1 4 2 3 5 6</b> · 출력 없는 2칸만큼 늦을 뿐, 아래 체인도 한 칸씩만 가서 4가 맨 뒤로 가진 않음</div>
+  </div>
+  <div class="notes">비유: 창구에 두 사람이 번갈아 서는데 A만 서류를 두 번 더 떼어 와야 함 → 두 바퀴 늦을 뿐 줄 맨 뒤로 가는 건 아님. 작업 ① = 스펙의 NewPromiseResolveThenableJob, 작업 ② = 그 then이 바깥 Promise를 resolve하는 반응 작업.</div>
+</section>
+
+<!-- 30 퀴즈 5 -->
+<section class="slide">
+  <div class="eyebrow">문제 3 · ★★★ 책 p.79 예제 · 브라우저 전용</div>
+  <h2>책은 a c d b, 항상 그럴까?</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">console.log('a');
+setTimeout(() =&gt; console.log('b'), 0);
+Promise.resolve().then(() =&gt; console.log('c'));
+requestAnimationFrame(() =&gt; console.log('d'));</pre>
+      <div class="card quiz">
+        <p style="font-size:22px;margin:0">확정: a → c<br>b와 d는 누가 먼저?</p>
+        <div class="row"><button data-run>① 바로 실행</button><button data-run-frame>② 화면 그린 직후 실행</button><button data-reveal>해설</button></div>
+        <div class="runout"></div>
+        <div class="explain"><ul class="key">
+          <li>a → c: 항상 <small>동기 → 마이크로태스크</small></li>
+          <li>b = 택시 <small>0ms 뒤 바로 줄 서기</small> · d = 버스 <small>화면 그릴 때만 출발 (약 16ms마다)</small></li>
+          <li>버스가 곧 오면 d 먼저 · 방금 떠났으면 b 먼저</li>
+          <li>① 클릭 직후 → 곧 다시 그림 → 대개 a c d b · ② → a c b d</li>
+        </ul></div>
+        <script type="text/x-quiz">console.log('a');
+setTimeout(() => console.log('b'), 0);
+Promise.resolve().then(() => console.log('c'));
+requestAnimationFrame(() => console.log('d'));</script>
+      </div>
+    </div>
+  </div>
+  <div class="notes">책(p.78~79)은 a c d b라고 설명하지만 HTML 표준은 setTimeout과 rAF 사이 순서를 정하지 않음. 다음 프레임까지 시간이 남으면 b가 먼저, 바로 그릴 차례면 d가 먼저. ① 버튼: 클릭 직후엔 브라우저가 버튼 눌림 표시 등으로 곧 다시 그리는 경우가 많아 대개 a c d b. ② 버튼: rAF 안(=방금 그리기 시작한 프레임)에서 실행 → 새 rAF는 다음 프레임(약 16ms 뒤)으로 밀리고 setTimeout이 먼저 → a c b d. 두 버튼을 번갈아 눌러 "순서가 바뀐다"를 직접 보여주기.</div>
+</section>
+
+<!-- 31 React ① 배칭 -->
+<section class="slide">
+  <div class="eyebrow">리액트와의 연결 ①</div>
+  <h2>자동 배칭 = setState 모아서 렌더 1번</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">function handleClick() {
+  setCount((c) =&gt; c + 1); <span class="c">// 렌더 X, 예약만</span>
+  setFlag((f) =&gt; !f);     <span class="c">// 렌더 X, 예약만</span>
+  setName('kim');         <span class="c">// 렌더 X, 예약만</span>
+}                         <span class="c">// 함수 끝 → 렌더 1번</span></pre>
+      <ul class="key row">
+        <li>비유: 장바구니에 다 담고 결제는 1번</li>
+        <li>안 모으면: 렌더 3번 + 어중간한 중간 화면</li>
+        <li>React 18+: setTimeout·Promise·fetch 안에서도 자동</li>
+      </ul>
+    </div>
+  </div>
+  <div class="notes">setState를 부를 때마다 바로 다시 그리지 않고, 업데이트를 모아 두었다가 한 번에 렌더. React 17은 리액트 이벤트 핸들러 안에서만 모았고 setTimeout·Promise 콜백에서는 setState마다 렌더. React 18 createRoot부터 어디서든 자동.</div>
+</section>
+
+<!-- 31-2 React 배칭과 이벤트 루프 -->
+<section class="slide">
+  <div class="eyebrow">리액트와의 연결 ①-2</div>
+  <h2>어떻게 모을까 → 이벤트 루프</h2>
+  <div class="body">
+    <div class="flow">
+      <div class="step"><div class="n">STEP 1</div><div class="t">콜 스택</div><div class="d">setState × 3<br><small style="color:var(--muted)">업데이트 목록에 적기만</small></div></div>
+      <div class="arrow">→</div>
+      <div class="step"><div class="n">STEP 2</div><div class="t">스택 빔</div><div class="d">handleClick 끝<br><small style="color:var(--muted)">이 사이엔 아무도 못 끼어듦</small></div></div>
+      <div class="arrow">→</div>
+      <div class="step micro"><div class="n">STEP 3</div><div class="t">마이크로<br>태스크</div><div class="d">리액트 렌더 1번<br><small style="color:var(--muted)">모인 3개 한꺼번에</small></div></div>
+      <div class="arrow">→</div>
+      <div class="step render"><div class="n">STEP 4</div><div class="t">렌더링</div><div class="d">화면 그리기 1번<br><small style="color:var(--muted)">Style → Layout → Paint</small></div></div>
+    </div>
+    <div class="callout">핵심: 렌더를 <b>"지금 코드가 끝난 뒤"</b>로 예약 → 그 전에 부른 setState는 전부 한 묶음<br><small style="font-size:18px;color:var(--muted)">클릭·입력 = 마이크로태스크에서 렌더 · setTimeout 안 등 그 외 = 스케줄러 태스크에서 렌더 (둘 다 스택이 빈 뒤)</small></div>
+  </div>
+  <div class="notes">문제에서 본 규칙 그대로: 마이크로태스크는 지금 콜 스택이 끝나야 실행. 리액트는 setState 때 렌더를 바로 하지 않고 마이크로태스크(또는 스케줄러 태스크)로 예약. 그래서 같은 함수 안에서 부른 setState는 렌더 전에 전부 모임 = 배칭. React 17은 이 예약 방식이 아니라 "이벤트 핸들러 실행 중" 플래그로 모았기 때문에 setTimeout 안에서는 못 모았음.</div>
+</section>
+
+<!-- 31-3 배칭 쉬운 설명: 스냅샷 -->
+<section class="slide">
+  <div class="eyebrow">리액트와의 연결 ①-3 · 쉽게</div>
+  <h2>setState = 값 변경 X, "다음 렌더 요청서"</h2>
+  <div class="body">
+    <div class="grid2">
+      <div class="card">
+        <h3>값으로 넘기면</h3>
+        <pre class="code" style="font-size:18px"><span class="c">// 이번 렌더의 count = 0 (고정된 사진)</span>
+setCount(count + 1); <span class="c">// "1로 바꿔"</span>
+setCount(count + 1); <span class="c">// "1로 바꿔"</span>
+setCount(count + 1); <span class="c">// "1로 바꿔"</span></pre>
+        <div class="big-num">→ 1</div>
+      </div>
+      <div class="card">
+        <h3>함수로 넘기면</h3>
+        <pre class="code" style="font-size:18px"><span class="c">// 직전 결과를 받아서 계산</span>
+setCount((c) =&gt; c + 1); <span class="c">// 0 → 1</span>
+setCount((c) =&gt; c + 1); <span class="c">// 1 → 2</span>
+setCount((c) =&gt; c + 1); <span class="c">// 2 → 3</span></pre>
+        <div class="big-num">→ 3</div>
+      </div>
+    </div>
+    <div class="callout">state = 렌더마다 찍힌 <b>사진</b> · 함수 안의 count는 끝날 때까지 안 바뀜 · 요청서는 모아 뒀다가 렌더 때 순서대로 처리</div>
+  </div>
+  <div class="notes">count는 이번 렌더 함수가 실행될 때 만들어진 const 값(클로저). setCount를 불러도 이 변수는 안 바뀌고, "다음 렌더에서 이렇게 해 줘"라는 요청만 업데이트 큐에 쌓임. 렌더 때 큐를 위에서부터 처리: 값이면 덮어쓰기, 함수면 직전 결과를 넣어 계산. React 19.1에서 직접 실행해 확인.</div>
+</section>
+
+<!-- 배칭 문제 1 -->
+<section class="slide">
+  <div class="eyebrow">배칭 문제 1 · ★★ 처음 count = 0</div>
+  <h2>콘솔 값과 화면 값은?</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">function handleClick() {
+  setCount(count + 1);
+  setCount(count + 1);
+  console.log(count);
+}</pre>
+      <div class="card quiz" data-answer="0 1">
+        <input placeholder="콘솔 값 화면 값 (예: 2 2)">
+        <div class="row"><button class="primary" data-check>정답 확인</button><button data-reveal>해설</button></div>
+        <div class="result"></div>
+        <div class="explain"><ul class="key">
+          <li>정답: 콘솔 0, 화면 1</li>
+          <li>console.log = 아직 같은 콜 스택 → 렌더 전 <small>count는 이번 렌더의 사진</small></li>
+          <li>"1로 바꿔" × 2 → 렌더 1번, 결과 1</li>
+        </ul></div>
+        <script type="text/x-quiz"></script>
+      </div>
+    </div>
+  </div>
+  <div class="notes">가장 흔한 오해: setState 직후 값이 바뀌어 있을 거라는 생각. 렌더는 이 함수(콜 스택)가 끝난 뒤 마이크로태스크에서 일어남. 그래서 직후 로그는 항상 옛 값. 새 값이 필요하면 변수에 계산해 두고 쓰거나 다음 렌더/useEffect에서 읽기.</div>
+</section>
+
+<!-- 배칭 문제 2 -->
+<section class="slide">
+  <div class="eyebrow">배칭 문제 2 · ★★★</div>
+  <h2>await를 사이에 두면 렌더는 몇 번?</h2>
+  <div class="body">
+    <div class="stack">
+      <pre class="code">async function handleClick() {
+  setA(1);
+  await null;   <span class="c">// 기다릴 것도 없는데…</span>
+  setB(1);
+}</pre>
+      <div class="card quiz" data-answer="2">
+        <input placeholder="렌더 횟수 (숫자)">
+        <div class="row"><button class="primary" data-check>정답 확인</button><button data-reveal>해설</button></div>
+        <div class="result"></div>
+        <div class="explain"><ul class="key">
+          <li>정답: 2번 <small>a=1 b=0 → a=1 b=1</small></li>
+          <li>setA → 리액트 렌더 마이크로태스크 먼저 예약</li>
+          <li>await 뒤 = 그다음 마이크로태스크 → 렌더 1번 끝난 뒤 setB</li>
+          <li>배칭 범위 = "같은 콜 스택" 안 · await는 경계</li>
+        </ul></div>
+        <script type="text/x-quiz"></script>
+      </div>
+    </div>
+  </div>
+  <div class="notes">await null처럼 기다릴 게 없어도 나머지 코드는 마이크로태스크로 밀림(앞의 a1/b/a2 예제와 같은 원리). 마이크로태스크 큐: [리액트 렌더(setA가 예약), handleClick 나머지]. 그래서 렌더가 한 번 먼저 끝나고, setB가 또 렌더를 예약. await fetch()면 당연히 2번. 한 번에 보이게 하려면 await 뒤에서 한꺼번에 setState. React 19.1에서 직접 확인.</div>
+</section>
+
+<!-- 32 React ② 스케줄러 -->
+<section class="slide">
+  <div class="eyebrow">리액트와의 연결 ②</div>
+  <h2>스케줄러가 MessageChannel을 쓰는 이유</h2>
+  <div class="body">
+    <table class="t">
+      <tr><th>후보</th><th>한계</th></tr>
+      <tr><td><span class="pill micro">마이크로태스크</span></td><td>렌더링·입력 처리 틈 없음</td></tr>
+      <tr><td><span class="pill task">setTimeout(0)</span></td><td>중첩 시 최소 4ms 지연 누적</td></tr>
+      <tr><td><span class="pill raf">rAF</span></td><td>프레임 단위 · 백그라운드 탭에서 멈춤 <small style="color:var(--muted)">(스케줄러는 프레임당 여러 번 양보하도록 설계)</small></td></tr>
+      <tr><td><b>MessageChannel ✅</b></td><td>4ms 제한 없는 태스크 → 양보와 속도 모두 확보</td></tr>
+    </table>
+    <div class="callout">약 5ms 단위 시분할 대상: transition · useDeferredValue 등 비긴급 렌더만<br><small style="font-size:18px;color:var(--muted)">실제 선택 순서: setImmediate (Node·jsdom) → MessageChannel → setTimeout · React 19.3 소스 기준</small></div>
+  </div>
+</section>
+
+<!-- 33 정리 -->
+<section class="slide">
+  <div class="eyebrow">정리</div>
+  <h2>오늘의 핵심 5가지</h2>
+  <div class="body">
+    <ol class="key">
+      <li>기다림은 브라우저가, 콜백은 큐에 줄 서기</li>
+      <li>태스크 1개 → 마이크로태스크 전부 → 렌더링</li>
+      <li>then·catch·await·Promise 반환 = 전부 "칸 수" 계산</li>
+      <li>rAF = 렌더링 단계, 스타일·레이아웃 직전 실행</li>
+      <li>리액트 배칭 = "스택 끝난 뒤 렌더" 예약으로 모으기</li>
+    </ol>
+  </div>
+</section>
+
+<div class="bar">
+  <button id="prevBtn">◀</button>
+  <span id="pageNo"></span>
+  <div class="progress"><div id="progressFill"></div></div>
+  <button id="notesBtn">노트 (N)</button>
+  <button id="nextBtn">▶</button>
+</div>
+</div>
+
+<div class="lightbox" id="lightbox"><img alt=""></div>
+
+<template id="vizTpl">
+  <div class="phase">
+    <span data-p="sync" class="sync">동기 코드</span>
+    <span data-p="micro" class="micro">마이크로태스크</span>
+    <span data-p="render" class="render">렌더링 (rAF)</span>
+    <span data-p="task" class="task">다음 태스크</span>
+  </div>
+  <div class="viz">
+    <div class="codebox" data-el="code"></div>
+    <div class="panel"><h4 style="color:var(--stack)">📚 Call Stack</h4><div class="stackcol" data-el="stack"></div></div>
+    <div class="panel"><h4 style="color:var(--web)">🌐 Web APIs</h4><div class="items" data-el="web"></div></div>
+    <div class="panel"><h4 style="color:var(--micro)">⚡ Microtask Queue</h4><div class="items row" data-el="micro"></div></div>
+    <div class="panel"><h4 style="color:var(--task)">📮 Task Queue</h4><div class="items row" data-el="task"></div></div>
+    <div class="panel"><h4 style="color:var(--raf)">🎞 rAF 콜백</h4><div class="items row" data-el="raf"></div></div>
+    <div class="console" data-el="out"></div>
+  </div>
+  <div class="vfoot">
+    <button data-act="reset">⏮</button>
+    <button data-act="prev">◀ 이전</button>
+    <button data-act="next" class="primary">다음 ▶</button>
+    <div class="vnote" data-el="note"></div>
+    <span class="vcount" data-el="count"></span>
+  </div>
+</template>
+
+<script>
+/* ===================== 화면 맞춤 =====================
+   각 슬라이드 내용을 .inner로 감싸고, 넘치면 zoom으로 축소해 화면 안에 딱 맞춘다 */
+document.querySelectorAll('.slide').forEach((s) => {
+  const inner = document.createElement('div');
+  inner.className = 'inner';
+  [...s.childNodes].forEach((c) => { if (!(c.classList && c.classList.contains('notes'))) inner.appendChild(c); });
+  s.prepend(inner);
+});
+function fitSlide(s) {
+  if (!s || !s.classList.contains('active')) return;
+  const inner = s.querySelector(':scope > .inner');
+  const cs = getComputedStyle(s);
+  const W = s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = s.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  inner.style.top = cs.paddingTop; inner.style.left = cs.paddingLeft;
+  const size = (z) => { inner.style.width = (W / z) + 'px'; inner.style.height = (H / z) + 'px'; inner.style.transform = z < 1 ? `scale(${z})` : ''; };
+  let z = 1; size(z);
+  for (let k = 0; k < 6; k++) {
+    const need = inner.scrollHeight;          // 축소 전 좌표계에서의 내용 높이
+    const avail = H / z;                      // 축소 전 좌표계에서 쓸 수 있는 높이
+    if (need <= avail + 1) break;
+    z = Math.max(0.45, z * (avail / need) * 0.99);
+    size(z);
+  }
+}
+const refit = () => requestAnimationFrame(() => fitSlide(document.querySelector('.slide.active')));
+window.addEventListener('resize', refit);
+document.addEventListener('click', refit);
+if (document.fonts) document.fonts.ready.then(refit);
+
+/* ===================== 시각화 데이터 =====================
+   각 step은 이전 step 상태를 이어받고 바뀐 필드만 기록
+   s: 콜 스택(아래→위) w: Web API mi: 마이크로태스크 ta: 태스크 r: rAF o: 출력 l: 강조 줄 p: 단계 n: 설명 */
+const SCENARIOS = [
+  {
+    code: ["console.log('1');", "setTimeout(() => {", "  console.log('2');", "}, 0);", "Promise.resolve().then(() => {", "  console.log('3');", "});", "console.log('4');"],
+    steps: [
+      { s: [], w: [], mi: [], ta: ['<script>'], r: [], o: [], l: 0, p: 'task', n: '시작 전: 스크립트 전체 = 첫 번째 태스크' },
+      { s: ['script'], ta: [], p: 'sync', n: '태스크(script)를 콜 스택으로' },
+      { s: ['script', "console.log('1')"], l: 1, o: ['1'], n: '동기 코드 → 1 출력' },
+      { s: ['script', 'setTimeout(…, 0)'], l: 2, w: ['⏱ 0ms 타이머'], n: '타이머는 브라우저에 위임, 즉시 반환' },
+      { s: ['script'], w: [], ta: ['2 콜백'], l: 4, n: '타이머 완료 → 콜백을 태스크 큐로' },
+      { s: ['script', 'Promise.then(…)'], l: 5, mi: ['3 콜백'], n: '이행된 Promise의 then → 마이크로태스크 큐로' },
+      { s: ['script', "console.log('4')"], l: 8, o: ['1', '4'], n: '동기 코드 → 4 출력' },
+      { s: [], l: 0, p: 'micro', n: '태스크 종료 · 콜 스택 비움 → 마이크로태스크 처리 시작' },
+      { s: ['3 콜백'], mi: [], l: 6, o: ['1', '4', '3'], n: '마이크로태스크 → 3 출력 · 큐 비움' },
+      { s: [], l: 0, p: 'render', n: '렌더링 기회 (이번엔 rAF 없음)' },
+      { s: ['2 콜백'], ta: [], l: 3, p: 'task', o: ['1', '4', '3', '2'], n: '다음 태스크 1개 → 2 출력' },
+      { s: [], l: 0, p: null, n: '결과 1 4 3 2 · setTimeout(0) = "0ms 뒤 큐에 넣기"' },
+    ],
+  },
+  {
+    code: ["async function a() {", "  console.log('a1');", "  await b();", "  console.log('a2');", "}", "async function b() {", "  console.log('b');", "}", "console.log('start');", "setTimeout(() => console.log('timeout'), 0);", "a();", "Promise.resolve().then(() => console.log('promise'));", "console.log('end');"],
+    steps: [
+      { s: ['script'], w: [], mi: [], ta: [], r: [], o: [], l: 0, p: 'sync', n: '스크립트 시작 · 1~8줄은 함수 정의만' },
+      { s: ['script', "console.log('start')"], l: 9, o: ['start'], n: 'start 출력' },
+      { s: ['script', 'setTimeout(…, 0)'], l: 10, w: ['⏱ 0ms 타이머 (timeout)'], n: 'setTimeout → 타이머는 Web API에 맡기고 바로 다음 줄로' },
+      { s: ['script'], l: 10, w: [], ta: ['timeout 콜백'], n: '0ms 경과 → 타이머 콜백이 Web API에서 태스크 큐로' },
+      { s: ['script', 'a()'], l: 11, n: 'a() 호출 · 첫 await 전까지 동기 실행' },
+      { s: ['script', 'a()'], l: 2, o: ['start', 'a1'], n: 'a1 출력' },
+      { s: ['script', 'a()', 'b()'], l: 7, o: ['start', 'a1', 'b'], n: 'b() 호출 → b 출력 · 이행된 Promise 반환' },
+      { s: ['script'], l: 3, mi: ['a 재개 (log a2)'], n: 'await → a의 나머지를 마이크로태스크로 예약 · a는 일단 탈출' },
+      { s: ['script'], l: 12, mi: ['a 재개 (log a2)', 'promise 콜백'], n: 'then 콜백 → 마이크로태스크 큐 뒤에' },
+      { s: ['script', "console.log('end')"], l: 13, o: ['start', 'a1', 'b', 'end'], n: 'end 출력 · 스크립트 종료' },
+      { s: ['a 재개'], l: 4, p: 'micro', mi: ['promise 콜백'], o: ['start', 'a1', 'b', 'end', 'a2'], n: '마이크로태스크 → a 재개 → a2 출력' },
+      { s: ['promise 콜백'], l: 12, mi: [], o: ['start', 'a1', 'b', 'end', 'a2', 'promise'], n: '마이크로태스크 → promise 출력 · 큐 비움' },
+      { s: [], l: 0, p: 'render', n: '렌더링 기회' },
+      { s: ['timeout 콜백'], l: 10, p: 'task', ta: [], o: ['start', 'a1', 'b', 'end', 'a2', 'promise', 'timeout'], n: '다음 태스크 → timeout 출력' },
+      { s: [], l: 0, p: null, n: '결과 start a1 b end a2 promise timeout' },
+    ],
+  },
+  {
+    code: ["setTimeout(() => console.log('timeout'), 0);", "requestAnimationFrame(() => {", "  console.log('raf');", "  Promise.resolve().then(() => console.log('raf-micro'));", "});", "Promise.resolve().then(() => console.log('micro'));", "console.log('sync');"],
+    steps: [
+      { s: ['script'], w: [], mi: [], ta: [], r: [], o: [], l: 0, p: 'sync', n: '스크립트 시작' },
+      { s: ['script', 'setTimeout(…, 0)'], l: 1, w: ['⏱ 0ms 타이머 (timeout)'], n: 'setTimeout → 타이머는 Web API에 맡기고 바로 다음 줄로' },
+      { s: ['script'], l: 1, w: [], ta: ['timeout 콜백'], n: '0ms 경과 → 타이머 콜백이 Web API에서 태스크 큐로' },
+      { s: ['script', 'requestAnimationFrame(…)'], l: 2, r: ['raf 콜백'], n: 'rAF 콜백 → 태스크 큐도 마이크로태스크 큐도 아닌 "다음 렌더링" 목록' },
+      { s: ['script'], l: 6, mi: ['micro 콜백'], n: 'then → 마이크로태스크 큐' },
+      { s: ['script', "console.log('sync')"], l: 7, o: ['sync'], n: 'sync 출력 · 스크립트 종료' },
+      { s: ['micro 콜백'], mi: [], l: 6, p: 'micro', o: ['sync', 'micro'], n: '마이크로태스크 → micro 출력' },
+      { s: [], l: 0, p: 'task', n: '갈림길: 다음 프레임까지 여유가 있으면 태스크 먼저 · 이 시각화는 그 경우 (보장 아님)' },
+      { s: ['timeout 콜백'], ta: [], l: 1, o: ['sync', 'micro', 'timeout'], n: '태스크 → timeout 출력' },
+      { s: [], l: 0, p: 'render', n: '프레임 시점 도착 → 렌더링 단계 · Style/Layout/Paint 직전에 rAF 실행' },
+      { s: ['raf 콜백'], r: [], l: 3, o: ['sync', 'micro', 'timeout', 'raf'], mi: ['raf-micro 콜백'], n: 'raf 출력 · 내부 then → 마이크로태스크' },
+      { s: ['raf-micro 콜백'], mi: [], l: 4, p: 'micro', o: ['sync', 'micro', 'timeout', 'raf', 'raf-micro'], n: 'rAF 콜백 종료마다 마이크로태스크 처리 → raf-micro · 이후 Style → Layout → Paint' },
+      { s: [], l: 0, p: null, n: 'rAF = 렌더링 단계, 스타일·레이아웃 계산 직전 · timeout과의 순서는 타이밍 의존' },
+    ],
+  },
+  {
+    code: ["setTimeout(() => console.log('t1'), 0);", "Promise.resolve().then(() => {", "  console.log('p1');", "  setTimeout(() => console.log('t2'), 0);", "  Promise.resolve().then(() => console.log('p2'));", "});", "console.log('sync');"],
+    steps: [
+      { s: ['script'], w: [], mi: [], ta: [], r: [], o: [], l: 0, p: 'sync', n: '스크립트 시작' },
+      { s: ['script', 'setTimeout(…, 0)'], l: 1, w: ['⏱ 0ms 타이머 (t1)'], n: 'setTimeout → 타이머는 Web API에 맡기고 바로 다음 줄로' },
+      { s: ['script'], l: 1, w: [], ta: ['t1 콜백'], n: '0ms 경과 → t1 콜백이 Web API에서 태스크 큐로' },
+      { s: ['script'], l: 2, mi: ['p1 블록 콜백'], n: 'then → 마이크로태스크 큐' },
+      { s: ['script', "console.log('sync')"], l: 7, o: ['sync'], n: 'sync 출력 · 스크립트 종료' },
+      { s: ['p1 블록 콜백'], mi: [], l: 3, p: 'micro', o: ['sync', 'p1'], n: '마이크로태스크 → p1 출력' },
+      { s: ['p1 블록 콜백', 'setTimeout(…, 0)'], l: 4, w: ['⏱ 0ms 타이머 (t2)'], n: 't2 타이머 → Web API에 맡김' },
+      { s: ['p1 블록 콜백'], l: 4, w: [], ta: ['t1 콜백', 't2 콜백'], n: '0ms 경과 → t2 콜백이 태스크 큐 맨 뒤로 (t1 뒤)' },
+      { s: ['p1 블록 콜백'], l: 5, mi: ['p2 콜백'], n: '마이크로태스크 처리 중 새 마이크로태스크 추가' },
+      { s: ['p2 콜백'], mi: [], l: 5, o: ['sync', 'p1', 'p2'], n: '큐가 빌 때까지 처리 → p2도 이번에 출력' },
+      { s: [], l: 0, p: 'render', n: '렌더링 기회' },
+      { s: ['t1 콜백'], ta: ['t2 콜백'], l: 1, p: 'task', o: ['sync', 'p1', 'p2', 't1'], n: '태스크 1개 → t1 출력' },
+      { s: ['t2 콜백'], ta: [], l: 4, o: ['sync', 'p1', 'p2', 't1', 't2'], n: '다음 바퀴 태스크 → t2 출력' },
+      { s: [], l: 0, p: null, n: '결과 sync p1 p2 t1 t2' },
+    ],
+  },
+];
+
+/* ===================== 시각화 컴포넌트 ===================== */
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const vizInstances = new Map();
+function createViz(slide) {
+  const sc = SCENARIOS[+slide.dataset.viz];
+  const mount = slide.querySelector('.viz-mount');
+  mount.appendChild(document.getElementById('vizTpl').content.cloneNode(true));
+  mount.style.cssText = 'flex:1;display:flex;flex-direction:column;min-height:0';
+  const el = (k) => mount.querySelector(`[data-el="${k}"]`);
+  let idx = 0;
+  const chips = (arr, cls) => (arr && arr.length) ? arr.map(t => `<div class="chip ${cls}">${esc(t)}</div>`).join('') : '<span class="empty">비어 있음</span>';
+  function render() {
+    const st = {};
+    for (let i = 0; i <= idx; i++) Object.assign(st, sc.steps[i]);
+    el('code').innerHTML = sc.code.map((c, i) => `<span class="ln ${st.l === i + 1 ? 'hl' : ''}"><span class="no">${i + 1}</span>${esc(c)}</span>`).join('');
+    el('stack').innerHTML = (st.s || []).map(t => `<div class="chip stack">${esc(t)}</div>`).join('');
+    el('web').innerHTML = chips(st.w, 'web');
+    el('micro').innerHTML = chips(st.mi, 'micro');
+    el('task').innerHTML = chips(st.ta, 'task');
+    el('raf').innerHTML = chips(st.r, 'raf');
+    el('out').innerHTML = '<div style="color:#666">// console</div>' + (st.o || []).map(o => `<div>&gt; ${esc(o)}</div>`).join('');
+    mount.querySelectorAll('.phase span').forEach(s => s.classList.toggle('on', s.dataset.p === st.p));
+    el('note').textContent = st.n;
+    el('count').textContent = `${idx + 1} / ${sc.steps.length}`;
+    mount.querySelector('[data-act="prev"]').disabled = idx === 0;
+    mount.querySelector('[data-act="next"]').disabled = idx === sc.steps.length - 1;
+  }
+  const api = {
+    next() { if (idx < sc.steps.length - 1) { idx++; render(); } },
+    prev() { if (idx > 0) { idx--; render(); } },
+    reset() { idx = 0; render(); },
+  };
+  mount.querySelector('[data-act="next"]').onclick = api.next;
+  mount.querySelector('[data-act="prev"]').onclick = api.prev;
+  mount.querySelector('[data-act="reset"]').onclick = api.reset;
+  render();
+  vizInstances.set(slide, api);
+}
+document.querySelectorAll('.slide[data-viz]').forEach(createViz);
+
+/* 런타임 구조 그림 단계별 흐름 */
+const RT_STEPS = [
+  { on: [], t: '전체 구조: 엔진(콜 스택) · Web APIs · 큐 2개 · 렌더링 · 이벤트 루프', o: '' },
+  { on: ['stack'], t: '스크립트 전체 = 첫 번째 태스크 → 콜 스택에서 한 줄씩 · console.log("1")', o: '1' },
+  { on: ['stack', 'a1', 'web'], t: '① 타이머 A(1000ms) · B(0ms) → 둘 다 Web API에 위임 · JS는 기다리지 않음', o: '1' },
+  { on: ['stack', 'micro'], t: 'Promise.then → 이미 이행된 Promise라 Web API 없이 바로 마이크로태스크 큐', o: '1' },
+  { on: ['stack'], t: 'console.log("4") → 마지막 줄 · 3은 큐에서 대기', o: '1 4' },
+  { on: ['web', 'a2', 'task'], t: '② 0ms 끝난 B 콜백 → 태스크 큐에 줄 섬 · A는 아직 Web API에서 대기', o: '1 4' },
+  { on: ['loop', 'a3m', 'micro', 'a3up', 'stack'], t: '③ 스크립트 끝 → 스택이 빔 → 마이크로태스크 전부 실행', o: '1 4 3' },
+  { on: ['loop', 'a4', 'render'], t: '④ 그릴 차례면 렌더링: rAF → Style → Layout → Paint', o: '1 4 3' },
+  { on: ['loop', 'a3t', 'task', 'a3up', 'stack'], t: '③ 다음 바퀴: 태스크 B 꺼내 실행', o: '1 4 3 B' },
+  { on: ['web', 'a2', 'task'], t: '② 1초 경과 → A 콜백이 태스크 큐에 줄 섬 · 그동안 이벤트 루프는 계속 돎', o: '1 4 3 B' },
+  { on: ['loop', 'a3t', 'task', 'a3up', 'stack'], t: '③ 태스크 A 꺼내 실행 → 다시 반복', o: '1 4 3 B A' },
+];
+document.querySelectorAll('.slide[data-flow]').forEach((slide) => {
+  const root = slide.querySelector('.rt-flow');
+  const txt = root.querySelector('.txt'), out = root.querySelector('.out'), cnt = root.querySelector('.cnt');
+  let idx = 0;
+  function render() {
+    const st = RT_STEPS[idx];
+    root.classList.toggle('dim', st.on.length > 0);
+    root.querySelectorAll('[data-k]').forEach((g) => g.classList.toggle('on', st.on.includes(g.dataset.k)));
+    txt.textContent = st.t;
+    out.textContent = '> ' + (st.o || '');
+    cnt.textContent = (idx + 1) + ' / ' + RT_STEPS.length;
+    root.querySelector('[data-act="prev"]').disabled = idx === 0;
+    root.querySelector('[data-act="next"]').disabled = idx === RT_STEPS.length - 1;
+  }
+  const api = {
+    next() { if (idx < RT_STEPS.length - 1) { idx++; render(); } },
+    prev() { if (idx > 0) { idx--; render(); } },
+  };
+  root.querySelector('[data-act="next"]').onclick = api.next;
+  root.querySelector('[data-act="prev"]').onclick = api.prev;
+  render();
+  vizInstances.set(slide, api);
+});
+
+/* ===================== 슬라이드 내비게이션 ===================== */
+const slides = [...document.querySelectorAll('.slide')];
+let cur = 0;
+function show(i) {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => s.classList.toggle('active', k === cur));
+  document.querySelectorAll('.notes').forEach(n => n.classList.remove('current'));
+  const n = slides[cur].querySelector('.notes'); if (n) n.classList.add('current');
+  document.getElementById('pageNo').textContent = `${cur + 1} / ${slides.length}`;
+  document.getElementById('progressFill').style.width = `${((cur + 1) / slides.length) * 100}%`;
+  if (location.hash !== '#' + (cur + 1)) history.replaceState(null, '', '#' + (cur + 1));
+  fitSlide(slides[cur]);
+}
+const lightbox = document.getElementById('lightbox');
+document.querySelectorAll('.figure-wrap img').forEach(img => img.addEventListener('click', () => {
+  lightbox.querySelector('img').src = img.src; lightbox.classList.add('open');
+}));
+lightbox.addEventListener('click', () => lightbox.classList.remove('open'));
+
+document.getElementById('prevBtn').onclick = () => show(cur - 1);
+document.getElementById('nextBtn').onclick = () => show(cur + 1);
+document.getElementById('notesBtn').onclick = () => document.body.classList.toggle('show-notes');
+window.addEventListener('hashchange', () => show((parseInt(location.hash.slice(1)) || 1) - 1));
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') {
+    if (e.key === 'Enter') e.target.closest('.quiz')?.querySelector('[data-check]')?.click();
+    return;
+  }
+  if (lightbox.classList.contains('open') && (e.key === 'Escape' || e.key === ' ')) { lightbox.classList.remove('open'); return; }
+  const viz = vizInstances.get(slides[cur]);
+  if (viz && (e.key === 'ArrowDown' || e.key === ' ')) { e.preventDefault(); viz.next(); return; }
+  if (viz && e.key === 'ArrowUp') { e.preventDefault(); viz.prev(); return; }
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') show(cur + 1);
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') show(cur - 1);
+  else if (e.key === 'n' || e.key === 'N') document.body.classList.toggle('show-notes');
+  else if (e.key === 'f' || e.key === 'F') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  else if (e.key === 'Escape') lightbox.classList.remove('open');
+});
+show((parseInt(location.hash.slice(1)) || 1) - 1);
+
+/* ===================== 퀴즈 ===================== */
+const norm = (s) => s.replace(/[,→>]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+function runQuiz(code, outEl) {
+  outEl.textContent = '';
+  const logs = [];
+  const fakeConsole = { log: (...a) => { logs.push(a.join(' ')); outEl.textContent = logs.join('  →  '); refit(); } };
+  try { new Function('console', code)(fakeConsole); }
+  catch (err) { outEl.textContent = '에러: ' + err.message; }
+}
+document.querySelectorAll('.quiz').forEach((q) => {
+  const input = q.querySelector('input');
+  const result = q.querySelector('.result');
+  const explain = q.querySelector('.explain');
+  const out = q.querySelector('.runout');
+  const code = q.querySelector('script[type="text/x-quiz"]').textContent;
+  q.querySelector('[data-check]')?.addEventListener('click', () => {
+    const ok = norm(input.value) === norm(q.dataset.answer);
+    result.textContent = ok ? '정답! 🎉' : '다시 생각해 보세요 🤔';
+    result.className = 'result ' + (ok ? 'ok' : 'no');
+    if (ok) explain.classList.add('show');
+  });
+  q.querySelector('[data-run]')?.addEventListener('click', () => runQuiz(code, out));
+  q.querySelector('[data-run-frame]')?.addEventListener('click', () => requestAnimationFrame(() => runQuiz(code, out)));
+  q.querySelector('[data-reveal]')?.addEventListener('click', () => explain.classList.toggle('show'));
+});
+
+/* 문제 6: 실제 사용자 클릭 */
+(() => {
+  const real = document.getElementById('realClickBtn');
+  if (!real) return;
+  const out = real.closest('.quiz').querySelector('.runout');
+  let logs = [];
+  const log = (s) => { logs.push(s); out.textContent = '직접 클릭: ' + logs.join('  →  '); refit(); };
+  real.addEventListener('click', () => { logs = []; Promise.resolve().then(() => log('m1')); log('L1'); });
+  real.addEventListener('click', () => { Promise.resolve().then(() => log('m2')); log('L2'); });
+})();
+
+/* ===================== 데모 ===================== */
+function heavyWork(ms) { const end = performance.now() + ms; while (performance.now() < end) {} }
+const $ = (id) => document.getElementById(id);
+
+$('blockA').onclick = () => {
+  const msg = $('msgA');
+  msg.textContent = '처리 중...';
+  heavyWork(1500);
+  msg.textContent = '완료! ' + new Date().toLocaleTimeString();
+};
+$('blockB').onclick = () => {
+  const msg = $('msgB');
+  msg.textContent = '처리 중...';
+  requestAnimationFrame(() => {
+    setTimeout(() => {
+      heavyWork(1500);
+      msg.textContent = '완료! ' + new Date().toLocaleTimeString();
+    }, 0);
+  });
+};
+$('microRun').onclick = () => {
+  const el = $('microNum'); let n = 0;
+  function tick() { el.textContent = ++n; if (n < 300) queueMicrotask(tick); }
+  tick();
+};
+$('rafRun').onclick = () => {
+  const el = $('rafNum'); let n = 0;
+  function tick() { el.textContent = ++n; if (n < 300) requestAnimationFrame(tick); }
+  tick();
+};
+
+</script>
+</body>
+</html>
