@@ -99,6 +99,10 @@ const counterFiber = {
 - 부모는 첫째 자식만 알고(child), 나머지는 형제끼리 이어져 있음(sibling)
 - 반대로 올라오는 화살표(return)는 모든 자식에게 있음
 - 도는 순서: child로 내려감 → 없으면 sibling으로 → 그것도 없으면 return으로 올라감
+- 파이버 순회는 **"자식 먼저, 형제는 나중"**이 규칙이고, 형제로 넘어가는 건 **자기 아래를 다 끝낸 다음**에만!
+  1. begin 한 다음, child가 있으면 → child로 내려감 ← 제일 먼저 확인
+  2. child가 없으면 complete → sibling이 있으면 → sibling으로
+  3. sibling도 없으면 → return으로 올라가서 부모를 complete → 부모의 sibling 확인
 
 <details>
 <summary>순서대로 따라가보자</summary>
