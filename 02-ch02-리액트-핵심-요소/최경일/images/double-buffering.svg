@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+  <defs>
+    <marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#444"/>
+    </marker>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8e44ad"/>
+    </marker>
+    <marker id="gr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#bbb"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="470" fill="#ffffff"/>
+  <text x="500" y="34" text-anchor="middle" font-size="22" font-weight="bold" fill="#222">더블 버퍼링: 화면용 트리와 작업용 트리</text>
+
+  <!-- FiberRoot -->
+  <rect x="400" y="58" width="200" height="50" rx="10" fill="#222"/>
+  <text x="500" y="89" text-anchor="middle" font-size="18" font-weight="bold" fill="#fff">FiberRoot</text>
+
+  <!-- root.current: 지금 -->
+  <line x1="420" y1="110" x2="275" y2="160" stroke="#444" stroke-width="2.5" marker-end="url(#k)"/>
+  <text x="300" y="128" text-anchor="middle" font-size="15" font-weight="bold" fill="#333">root.current</text>
+  <!-- 커밋 후 -->
+  <line x1="580" y1="110" x2="725" y2="160" stroke="#8e44ad" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#p)"/>
+  <text x="720" y="128" text-anchor="middle" font-size="15" font-weight="bold" fill="#6c3483">커밋 후 여기로 교체</text>
+
+  <!-- current 트리 -->
+  <rect x="80" y="150" width="340" height="250" rx="14" fill="#e9f9ee" stroke="#27ae60" stroke-width="2"/>
+  <text x="250" y="180" text-anchor="middle" font-size="18" font-weight="bold" fill="#1e8449">current 트리 (지금 화면)</text>
+  <!-- workInProgress 트리 -->
+  <rect x="580" y="150" width="340" height="250" rx="14" fill="#e8f4ff" stroke="#2f80ed" stroke-width="2"/>
+  <text x="750" y="180" text-anchor="middle" font-size="18" font-weight="bold" fill="#1c5fbf">workInProgress 트리 (다음 화면)</text>
+
+  <!-- 노드들 -->
+  <g font-size="16" font-weight="bold" text-anchor="middle">
+    <rect x="190" y="200" width="120" height="40" rx="9" fill="#fff" stroke="#27ae60" stroke-width="2"/><text x="250" y="226" fill="#1e8449">HostRoot</text>
+    <rect x="190" y="270" width="120" height="40" rx="9" fill="#fff" stroke="#27ae60" stroke-width="2"/><text x="250" y="296" fill="#1e8449">App</text>
+    <rect x="190" y="340" width="120" height="40" rx="9" fill="#fff" stroke="#27ae60" stroke-width="2"/><text x="250" y="366" fill="#1e8449">Counter</text>
+
+    <rect x="690" y="200" width="120" height="40" rx="9" fill="#fff" stroke="#2f80ed" stroke-width="2"/><text x="750" y="226" fill="#1c5fbf">HostRoot</text>
+    <rect x="690" y="270" width="120" height="40" rx="9" fill="#fff" stroke="#2f80ed" stroke-width="2"/><text x="750" y="296" fill="#1c5fbf">App</text>
+    <rect x="690" y="340" width="120" height="40" rx="9" fill="#fff" stroke="#2f80ed" stroke-width="2"/><text x="750" y="366" fill="#1c5fbf">Counter</text>
+  </g>
+  <g stroke="#bbb" stroke-width="2">
+    <line x1="250" y1="242" x2="250" y2="267" marker-end="url(#gr)"/>
+    <line x1="250" y1="312" x2="250" y2="337" marker-end="url(#gr)"/>
+    <line x1="750" y1="242" x2="750" y2="267" marker-end="url(#gr)"/>
+    <line x1="750" y1="312" x2="750" y2="337" marker-end="url(#gr)"/>
+  </g>
+
+  <!-- alternate 연결 -->
+  <g stroke="#8e44ad" stroke-width="2" stroke-dasharray="5 5" marker-start="url(#p)" marker-end="url(#p)">
+    <line x1="314" y1="220" x2="686" y2="220"/>
+    <line x1="314" y1="290" x2="686" y2="290"/>
+    <line x1="314" y1="360" x2="686" y2="360"/>
+  </g>
+  <g font-size="14" fill="#6c3483" text-anchor="middle">
+    <rect x="455" y="203" width="90" height="22" fill="#fff"/><text x="500" y="219">alternate</text>
+    <rect x="455" y="273" width="90" height="22" fill="#fff"/><text x="500" y="289">alternate</text>
+    <rect x="455" y="343" width="90" height="22" fill="#fff"/><text x="500" y="359">alternate</text>
+  </g>
+
+  <g font-size="15" fill="#555">
+    <text x="80" y="432">• 작업은 workInProgress에서만 → 도중에 멈춰도 화면엔 current가 그대로 보여요</text>
+    <text x="80" y="456">• 커밋의 DOM 변경 직후 root.current가 바뀌고, 이전 트리는 다음 작업 때 재사용돼요</text>
+  </g>
+</svg>
