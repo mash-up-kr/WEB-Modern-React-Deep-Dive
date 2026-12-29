@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 434" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+<defs><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker><marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker></defs>
+<rect width="1000" height="434" fill="#ffffff"/>
+<text x="500" y="36" text-anchor="middle" font-size="22" font-weight="bold" fill="#222">훅은 호출 순서로 저장된다</text>
+<text x="40" y="80" text-anchor="start" font-size="17" font-weight='bold' fill="#333">첫 번째 렌더링: 호출한 순서대로 연결한다</text>
+<rect x="40" y="98" width="185" height="76" rx="10" fill="#e8f4ff" stroke="#2f80ed" stroke-width="2"/>
+<text x="132.5" y="130" text-anchor="middle" font-size="17" font-weight='bold' fill="#1c5fbf">1. useState</text>
+<text x="132.5" y="154" text-anchor="middle" font-size="15" fill="#1c5fbf">'Mary'</text>
+<rect x="285" y="98" width="185" height="76" rx="10" fill="#fff6e0" stroke="#e0a100" stroke-width="2"/>
+<text x="377.5" y="130" text-anchor="middle" font-size="17" font-weight='bold' fill="#8a6300">2. useEffect</text>
+<text x="377.5" y="154" text-anchor="middle" font-size="15" fill="#8a6300">persistForm</text>
+<rect x="530" y="98" width="185" height="76" rx="10" fill="#e8f4ff" stroke="#2f80ed" stroke-width="2"/>
+<text x="622.5" y="130" text-anchor="middle" font-size="17" font-weight='bold' fill="#1c5fbf">3. useState</text>
+<text x="622.5" y="154" text-anchor="middle" font-size="15" fill="#1c5fbf">'Poppins'</text>
+<rect x="775" y="98" width="185" height="76" rx="10" fill="#fff6e0" stroke="#e0a100" stroke-width="2"/>
+<text x="867.5" y="130" text-anchor="middle" font-size="17" font-weight='bold' fill="#8a6300">4. useEffect</text>
+<text x="867.5" y="154" text-anchor="middle" font-size="15" fill="#8a6300">updateTitle</text>
+<line x1="227" y1="136" x2="282" y2="136" stroke="#444" stroke-width="2.5" marker-end="url(#k)"/>
+<text x="254" y="126" text-anchor="middle" font-size="13" fill="#666">next</text>
+<line x1="472" y1="136" x2="527" y2="136" stroke="#444" stroke-width="2.5" marker-end="url(#k)"/>
+<text x="499" y="126" text-anchor="middle" font-size="13" fill="#666">next</text>
+<line x1="717" y1="136" x2="772" y2="136" stroke="#444" stroke-width="2.5" marker-end="url(#k)"/>
+<text x="744" y="126" text-anchor="middle" font-size="13" fill="#666">next</text>
+<text x="40" y="232" text-anchor="start" font-size="17" font-weight='bold' fill="#333">두 번째 렌더링: name이 빈 값이라 조건문 안의 useEffect를 건너뛴다</text>
+<rect x="40" y="270" width="185" height="76" rx="10" fill="#e9f9ee" stroke="#27ae60" stroke-width="2"/>
+<text x="132.5" y="302" text-anchor="middle" font-size="17" font-weight='bold' fill="#1e8449">1. useState</text>
+<text x="132.5" y="326" text-anchor="middle" font-size="15" fill="#1e8449">저장된 1번을 읽음</text>
+<rect x="285" y="270" width="185" height="76" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="2"/>
+<text x="377.5" y="302" text-anchor="middle" font-size="17" font-weight='bold' fill="#a93226">2. useState</text>
+<text x="377.5" y="326" text-anchor="middle" font-size="15" fill="#a93226">저장된 2번은 effect</text>
+<rect x="530" y="270" width="185" height="76" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="2"/>
+<text x="622.5" y="302" text-anchor="middle" font-size="17" font-weight='bold' fill="#a93226">3. useEffect</text>
+<text x="622.5" y="326" text-anchor="middle" font-size="15" fill="#a93226">저장된 3번은 state</text>
+<rect x="775" y="270" width="185" height="76" rx="10" fill="#fdecea" stroke="#c0392b" stroke-width="2"/>
+<text x="867.5" y="302" text-anchor="middle" font-size="17" font-weight='bold' fill="#a93226">4번째 호출 없음</text>
+<text x="867.5" y="326" text-anchor="middle" font-size="15" fill="#a93226">저장된 4번이 남음</text>
+<line x1="132" y1="246" x2="132" y2="267" stroke="#444" stroke-width="2.5" marker-end="url(#k)"/>
+<line x1="377" y1="246" x2="377" y2="267" stroke="#c0392b" stroke-width="2.5" marker-end="url(#r)"/>
+<line x1="622" y1="246" x2="622" y2="267" stroke="#c0392b" stroke-width="2.5" marker-end="url(#r)"/>
+<line x1="867" y1="246" x2="867" y2="267" stroke="#c0392b" stroke-width="2.5" marker-end="url(#r)"/>
+<text x="132" y="374" text-anchor="middle" font-size="16" font-weight='bold' fill="#1e8449">일치</text>
+<text x="377" y="374" text-anchor="middle" font-size="16" font-weight='bold' fill="#a93226">종류가 다름</text>
+<text x="622" y="374" text-anchor="middle" font-size="16" font-weight='bold' fill="#a93226">종류가 다름</text>
+<text x="867" y="374" text-anchor="middle" font-size="16" font-weight='bold' fill="#a93226">개수가 다름</text>
+<text x="500" y="412" text-anchor="middle" font-size="16" fill="#555">리액트는 이름이 아니라 순서로 찾기 때문에, 하나만 빠져도 뒤가 모두 밀린다</text>
+
+</svg>
